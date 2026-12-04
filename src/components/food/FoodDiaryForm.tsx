@@ -97,6 +97,7 @@ function MilkSection({ title, icon, value, onChange, onRemove }: { title: string
           <span className="font-extrabold text-peachDark">{total.ml}{total.complete ? '' : '+'} ml</span>
         </div>
       )}
+      <AutoTextarea placeholder={t('fd.phMilkNote')} value={value.note ?? ''} onChange={v => set({ note: v })} className={smallInputCls} />
     </section>
   );
 }
@@ -203,6 +204,7 @@ function SolidBlock({ title, value, onChange, onRemove }: BlockProps) {
           />
         </div>
       )}
+      <AutoTextarea placeholder={t('fd.phSolidNote')} value={value.note} onChange={v => onChange({ ...value, note: v })} className={smallInputCls} />
     </div>
   );
 }
@@ -239,7 +241,7 @@ export function FoodDiaryForm({ onSave, onCancel, initialEntry }: Props) {
   const [allergy, setAllergy] = useState<string[]>((initialEntry?.allergy ?? []).filter(isTag));
   const [otherAllergy, setOtherAllergy] = useState((initialEntry?.allergy ?? []).filter(a => !isTag(a)).join(', '));
 
-  const solids = meals.filter(hasFoods).map(solidOut);
+  const solids = meals.filter(m => hasFoods(m) || m.note.trim() !== '').map(solidOut) // a note alone keeps the meal;
   const dayOuts = days.map(milkOut).filter(m => Object.keys(m).length > 0);
   const dayTotal = milkSumAll(dayOuts);
   const nightOut = milkOut(night);

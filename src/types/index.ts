@@ -86,11 +86,13 @@ export interface MilkFields {
   momWays?: ('breast' | 'bottle')[]; // how mom's milk was given: straight from the breast and/or from a bottle
   formulaTimes?: number; // older entries only, see foldTimes()
   formulaMl?: number; // ml of formula in this record
+  note?: string; // free text on how baby fed this time
 }
 
 export interface SolidMeal {
   foods: string[]; // chip keys (fd.food.*) or free text
   snack?: boolean; // a snack between main meals (bữa phụ)
+  note?: string; // free text on how baby ate this meal
   portion?: string; // "50 ml", or older saved text (chip key spoons|quarter|half|whole, "50 g")
 }
 

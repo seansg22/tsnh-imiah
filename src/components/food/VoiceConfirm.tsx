@@ -74,6 +74,7 @@ export function VoiceConfirm({ old, merged, said, del, onRetry, onConfirm, onCan
     return [
       m && (m.momMl !== undefined || m.momTimes !== undefined || ways.length > 0) && dot([t('fd.momMilk'), m.momTimes !== undefined && `${m.momTimes}×`, m.momMl !== undefined && `${m.momMl} ml`, ...ways]),
       m && (m.formulaMl !== undefined || m.formulaTimes !== undefined) && dot([t('fd.formula'), m.formulaTimes !== undefined && `${m.formulaTimes}×`, m.formulaMl !== undefined && `${m.formulaMl} ml`]),
+      m?.note,
     ].filter(Boolean).join(', ');
   };
 
@@ -81,7 +82,7 @@ export function VoiceConfirm({ old, merged, said, del, onRetry, onConfirm, onCan
   const lists = (e?: FoodEntry) => ({
     day: e ? dayMilksOf(e).map(milk).filter(Boolean) : [],
     night: e?.night ? [milk(e.night)].filter(Boolean) : [],
-    solids: e ? solidsOf(e).map(s => dot([s.foods.map(food).join(', '), s.portion && portion(s.portion), s.snack && t('fd.snack')])) : [],
+    solids: e ? solidsOf(e).map(s => dot([s.foods.map(food).join(', '), s.portion && portion(s.portion), s.snack && t('fd.snack'), s.note])) : [],
     poop: e?.poop ? [dot([e.poop.times !== undefined && `${e.poop.times}×`, e.poop.colors?.map(color).join(', '), e.poop.textures?.map(texture).join(', '), e.poop.note])].filter(Boolean) : [],
     allergy: (e?.allergy ?? []).map(allergy),
   });

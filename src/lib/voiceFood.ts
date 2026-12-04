@@ -50,9 +50,9 @@ Reply with ONE JSON object only, no markdown:
 {"date": "${date}", "day": the COMPLETE day after the note, or null to delete the whole day}
 "day" has this shape, leave out what is empty:
 {
- "dayMilks": [{"momMl": number, "momWays": ["breast"|"bottle"], "formulaMl": number}],
+ "dayMilks": [{"momMl": number, "momWays": ["breast"|"bottle"], "formulaMl": number, "note": string}],
  "night": {same as one dayMilks item},
- "solids": [{"foods": string[], "portion": string, "snack": boolean}],
+ "solids": [{"foods": string[], "portion": string, "snack": boolean, "note": string}],
  "poop": {"times": number, "colors": string[], "textures": string[], "note": string},
  "allergy": string[]
 }
@@ -64,6 +64,7 @@ Rules:
 - "xóa cả ngày" = "day": null.
 - One dayMilks item per separate daytime milk feed. Night milk goes in "night". Amounts are in ml.
 - momMl = mom's milk, formulaMl = formula milk. momWays: breast (direct) and/or bottle.
+- note (milk feed or solid meal) is free text on how baby fed or ate, like "bú ngoan" or "ăn ít". Keep it with the feed or meal it is about. If that feed or meal already has a note and the speaker adds more, join them with ", ". If they correct it, replace it.
 - solids: one item per meal. snack = true for a snack (bữa phụ). portion is free text like "50 ml" or "2 muỗng".
 - foods: pick from the options below, answer with the key (left of "="). The speaker may say the Vietnamese or the English name. If NO option matches (e.g. salmon), customize: copy the speaker's own words, NEVER translate ("cá hồi" stays "cá hồi", never "salmon").
   ${options('food', FOODS)}
@@ -100,6 +101,7 @@ function milk(v: unknown): MilkFields {
   return {
     ...(momTimes ? { momTimes } : {}), ...(momMl ? { momMl } : {}), ...((momMl || momTimes) && momWays.length ? { momWays } : {}),
     ...(formulaTimes ? { formulaTimes } : {}), ...(formulaMl ? { formulaMl } : {}),
+    ...(typeof o.note === 'string' && o.note.trim() ? { note: o.note.trim() } : {}),
   };
 }
 
@@ -110,7 +112,8 @@ function parseDay(d: Record<string, unknown>, saved: Map<string, string>): Voice
     const r = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>;
     const foods = [...new Set(strs(r.foods).map(x => foodKey(x, saved)))];
     const portion = typeof r.portion === 'string' ? r.portion.trim() : '';
-    return foods.length ? [{ foods, ...(portion ? { portion } : {}), ...(r.snack === true ? { snack: true } : {}) }] : [];
+    const note = typeof r.note === 'string' ? r.note.trim() : '';
+    return foods.length || note ? [{ foods, ...(portion ? { portion } : {}), ...(note ? { note } : {}), ...(r.snack === true ? { snack: true } : {}) }] : [];
   });
   const p = (d.poop && typeof d.poop === 'object' ? d.poop : {}) as Record<string, unknown>;
   const times = num(p.times);

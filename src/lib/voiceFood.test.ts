@@ -7,6 +7,14 @@ import type { FoodEntry } from '../types';
 const ans = (day: unknown, extra = {}) => JSON.stringify({ date: '2026-11-16', day, ...extra });
 
 describe('parseVoiceFood', () => {
+  it('keeps the note of each milk feed and solid meal', () => {
+    const day = parseVoiceFood(ans({ dayMilks: [{ momMl: 90, note: ' bú ngoan ' }, { formulaMl: 60 }], night: { note: 5 }, solids: [{ foods: ['banana'], note: 'ăn ít' }] }));
+    expect(day?.day).toMatchObject({ momMl: 90, note: 'bú ngoan', moreMilks: [{ formulaMl: 60 }], solids: [{ foods: ['banana'], note: 'ăn ít' }] });
+    expect(day?.day).not.toHaveProperty('night');
+    const saved = { id: '2026-11-16', date: '2026-11-16', momMl: 90, note: 'bú ngoan' } as FoodEntry;
+    expect(foodVoicePrompt('2026-11-16', '2026-11-16', [saved], 'vi')).toContain('"note":"bú ngoan"');
+  });
+
   it('reads a whole day, even inside a code fence', () => {
     const text = '```json\n' + ans({
       dayMilks: [{ momMl: 120, momWays: ['bottle'] }, { formulaMl: 90 }],
@@ -146,5 +154,11 @@ describe('foodVoiceHint', () => {
 
   it('warns Gemini that the note is speech-to-text', () => {
     expect(foodVoicePrompt('2026-11-04', '2026-11-23', [])).toContain('words can be misheard');
+  });
+});
+
+describe('note-only solid meal', () => {
+  it('is kept', () => {
+    expect(parseVoiceFood(ans({ solids: [{ foods: [], note: 'bỏ bữa' }] }))?.day).toEqual({ solids: [{ foods: [], note: 'bỏ bữa' }] });
   });
 });

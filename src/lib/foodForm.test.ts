@@ -73,7 +73,7 @@ describe('solid drafts', () => {
   });
 
   it('keeps the snack flag and ml portion', () => {
-    expect(solidOut({ foods: ['banana'], other: '', portion: '40 ml', snack: true })).toEqual({ foods: ['banana'], portion: '40 ml', snack: true });
+    expect(solidOut({ foods: ['banana'], other: '', portion: '40 ml', note: '', snack: true })).toEqual({ foods: ['banana'], portion: '40 ml', snack: true });
   });
 
   it('knows when a draft has a food', () => {
@@ -113,5 +113,15 @@ describe('newMilkRecord', () => {
   it('starts on mom milk with nothing filled', () => {
     expect(newMilkRecord()).toEqual({ kind: 'mom' });
     expect(milkOut(newMilkRecord())).toEqual({});
+  });
+});
+
+describe('notes', () => {
+  it('a milk feed and a solid meal keep their note through the form, old ones have none', () => {
+    expect(milkOut(milkSeed({ momMl: 90, note: 'bú ngoan' }))).toEqual({ momMl: 90, note: 'bú ngoan' });
+    expect(milkOut({ ...milkSeed({ momMl: 90 }), note: '  ' })).toEqual({ momMl: 90 });
+    expect(milkOut(milkSeed({ note: 'ngủ gật' }))).toEqual({ note: 'ngủ gật' }); // note only
+    expect(solidOut(solidSeed({ foods: ['rice'], note: 'ăn ít' }))).toEqual({ foods: ['rice'], note: 'ăn ít' });
+    expect(solidOut(solidSeed({ foods: ['rice'], portion: '50 ml' }))).toEqual({ foods: ['rice'], portion: '50 ml' });
   });
 });

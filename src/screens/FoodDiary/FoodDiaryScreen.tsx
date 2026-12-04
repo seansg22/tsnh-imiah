@@ -21,7 +21,7 @@ import { foodVoiceHint, foodVoicePrompt, parseVoiceFood, type VoiceFood } from '
 import { voiceDate } from '../../lib/voiceDate';
 import { cardShadow } from '../../components/shared/cardStyle';
 
-interface Row { name: string; parts: unknown[]; badges?: string[] }
+interface Row { name: string; parts: unknown[]; badges?: string[]; note?: string } // a note goes on its own line
 interface Feed { n: number; title: string; rows: Row[] } // one daytime milk record
 const hasMom = (m: MilkFields) => m.momTimes !== undefined || m.momMl !== undefined || !!m.momWays?.length;
 
@@ -123,6 +123,7 @@ export function FoodDiaryScreen() {
             return [
             hasMom(m) && { name: t('fd.momMilk'), parts: [m.momTimes !== undefined && `${m.momTimes}×`, m.momMl !== undefined && `${m.momMl} ml`], badges: (m.momWays ?? []).map(w => t(w === 'breast' ? 'fd.wayBreast' : 'fd.wayBottle')) },
             (m.formulaTimes !== undefined || m.formulaMl !== undefined) && { name: t('fd.formula'), parts: [m.formulaTimes !== undefined && `${m.formulaTimes}×`, m.formulaMl !== undefined && `${m.formulaMl} ml`] },
+            m.note && { name: '', parts: [], note: m.note },
             ].filter(Boolean) as Row[];
           };
           const allergyLines = entry.allergy?.map(a => ((ALLERGIES as readonly string[]).includes(a) ? t(`fd.allergy.${a}` as UiKey) : a)) ?? [];
@@ -148,16 +149,21 @@ export function FoodDiaryScreen() {
             ? solids.map((m, i) => ({
                 n: i + 1,
                 title: m.snack ? t('fd.snack') : t('fd.solidN', { n: solids.slice(0, i).filter(x => !x.snack).length + 1 }),
-                rows: [{ name: m.foods.map(foodLabel).join(', '), parts: [m.portion && portionLabel(m.portion)] }],
+                rows: [{ name: m.foods.map(foodLabel).join(', '), parts: [m.portion && portionLabel(m.portion)], note: m.note }],
               }))
             : undefined;
           const renderRow = (row: Row, i: number) => {
             const parts = [...row.parts, ...(row.badges ?? [])].filter(Boolean); // badges show as plain text, not tags
             return (
-              <p key={i} className="text-sm leading-snug [overflow-wrap:anywhere]">
-                <span className="font-semibold text-app-text">{row.name}</span>
-                {parts.length > 0 && <span className="text-textMuted"> · {parts.join(' · ')}</span>}
-              </p>
+              <Fragment key={i}>
+                {(row.name || parts.length > 0) && (
+                  <p className="text-sm leading-snug [overflow-wrap:anywhere]">
+                    <span className="font-semibold text-app-text">{row.name}</span>
+                    {parts.length > 0 && <span className="text-textMuted">{row.name ? ' · ' : ''}{parts.join(' · ')}</span>}
+                  </p>
+                )}
+                {row.note && <p className="basis-full text-sm leading-snug text-textMuted [overflow-wrap:anywhere]">{row.note}</p>}
+              </Fragment>
             );
           };
           // one group = one icon; each item is a single line: "label  row  row"
@@ -165,7 +171,7 @@ export function FoodDiaryScreen() {
           const groups: { Icon: LucideIcon; items: Item[] }[] = [
             { Icon: Sun, items: feeds ? feeds.map(f => ({ label: f.title, rows: f.rows })) : [{ label: t('fd.milkDay'), rows: dayRecords.flatMap(milkRowsOf) }] },
             { Icon: Moon, items: [{ label: t('fd.milkNight'), rows: entry.night ? milkRowsOf(entry.night) : [] }] },
-            { Icon: Utensils, items: solidFeeds ? solidFeeds.map(f => ({ label: f.title, rows: f.rows })) : [{ label: t('fd.solid'), rows: solids.map(m => ({ name: m.foods.map(foodLabel).join(', '), parts: [m.portion && portionLabel(m.portion)], badges: m.snack ? [t('fd.snack')] : [] })) }] },
+            { Icon: Utensils, items: solidFeeds ? solidFeeds.map(f => ({ label: f.title, rows: f.rows })) : [{ label: t('fd.solid'), rows: solids.map(m => ({ name: m.foods.map(foodLabel).join(', '), parts: [m.portion && portionLabel(m.portion)], note: m.note, badges: m.snack ? [t('fd.snack')] : [] })) }] },
             // no label when there is no poop, the row already says it
             { Icon: Baby, items: [poopItems.length ? { label: t('fd.poop'), rows: [{ name: poopItems[0], parts: poopItems.slice(1) }] } : { label: '', rows: [{ name: t('fd.noPoop'), parts: [] }] }] },
           ].filter(g => g.items.some(it => it.rows.length > 0));

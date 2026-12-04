@@ -38,18 +38,20 @@ export function milkOut(s: MilkState): MilkFields {
     ...(mom && s.momWays?.length ? { momWays: s.momWays } : {}),
     ...(formula && s.formulaTimes !== undefined && s.formulaMl === undefined ? { formulaTimes: s.formulaTimes } : {}),
     ...(formula && s.formulaMl !== undefined ? { formulaMl: s.formulaMl } : {}),
+    ...(s.note?.trim() ? { note: s.note.trim() } : {}),
   };
 }
 
 // keep an older saved value outside the usual steps selectable
 export const withValue = (steps: number[], v?: number) => (v !== undefined && !steps.includes(v) ? [...steps, v].sort((x, y) => x - y) : steps);
 
-export interface SolidDraft { foods: string[]; other: string; portion: string; snack: boolean }
-export const emptySolid = (): SolidDraft => ({ foods: [], other: '', portion: '', snack: false });
-export const solidSeed = (m: SolidMeal): SolidDraft => ({ foods: m.foods, other: '', portion: m.portion ?? '', snack: !!m.snack });
+export interface SolidDraft { foods: string[]; other: string; portion: string; note: string; snack: boolean }
+export const emptySolid = (): SolidDraft => ({ foods: [], other: '', portion: '', note: '', snack: false });
+export const solidSeed = (m: SolidMeal): SolidDraft => ({ foods: m.foods, other: '', portion: m.portion ?? '', note: m.note ?? '', snack: !!m.snack });
 export const solidOut = (d: SolidDraft): SolidMeal => ({
   foods: [...d.foods, ...(d.other.trim() ? [d.other.trim()] : [])],
   ...(d.portion.trim() ? { portion: d.portion.trim() } : {}),
+  ...(d.note.trim() ? { note: d.note.trim() } : {}),
   ...(d.snack ? { snack: true } : {}),
 });
 export const hasFoods = (d: SolidDraft) => d.foods.length > 0 || d.other.trim() !== '';
