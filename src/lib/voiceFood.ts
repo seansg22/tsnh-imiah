@@ -88,8 +88,12 @@ const keyOf = (group: 'food' | 'allergy', keys: readonly string[]) => {
 // a custom food reads like a name: "giò heo" -> "Giò Heo"
 const titleCase = (x: string) => x.toLocaleLowerCase('vi').replace(/(^|\s)\S/g, c => c.toLocaleUpperCase('vi'));
 const toKey = keyOf('food', FOODS);
-// a free-text food already saved on that day keeps its spelling, so the confirm screen does not mark it as changed
-const foodKey = (x: string, saved: Map<string, string>) => { const k = toKey(x); return (FOODS as readonly string[]).includes(k) ? k : saved.get(plain(k)) ?? titleCase(k); };
+// a food already saved on that day keeps its spelling (free text like "cá hồi" from before it got a chip too), so the confirm screen does not mark it as changed
+const foodKey = (x: string, saved: Map<string, string>) => {
+  const k = toKey(x);
+  if (!(FOODS as readonly string[]).includes(k)) return saved.get(plain(k)) ?? titleCase(k);
+  return [k, translate('vi', `fd.food.${k}` as UiKey), translate('en', `fd.food.${k}` as UiKey)].map(n => saved.get(plain(n))).find(Boolean) ?? k;
+};
 const allergyKey = keyOf('allergy', ALLERGIES);
 const only = <T extends string>(v: unknown, allowed: readonly T[]) => strs(v).filter((x): x is T => (allowed as readonly string[]).includes(x));
 

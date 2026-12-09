@@ -131,7 +131,8 @@ describe('foodVoicePrompt', () => {
   it('a display name from Gemini becomes the key, so the chip shows', () => {
     const day = (foods: string[], allergy: string[] = []) => parseVoiceFood(JSON.stringify({ date: '2026-11-04', day: { solids: [{ foods }], allergy } }))!.day!;
     expect(day(['cơm nát', 'Cơm Nát', 'Táo', 'banana', 'com nat']).solids![0].foods).toEqual(['softRice', 'apple', 'banana']);
-    expect(day(['cá hồi', 'giò heo', 'GIÒ HEO']).solids![0].foods).toEqual(['Cá Hồi', 'Giò Heo']); // no chip: free text, in Title Case
+    expect(day(['cá hồi', 'Tôm', 'dầu óc chó']).solids![0].foods).toEqual(['salmon', 'shrimp', 'walnutOil']);
+    expect(day(['bánh mì', 'giò heo', 'GIÒ HEO']).solids![0].foods).toEqual(['Bánh Mì', 'Giò Heo']); // no chip: free text, in Title Case
     expect(day(['rice'], ['nổi mẩn', 'Ho', 'đau bụng']).allergy).toEqual(['rash', 'cough', 'đau bụng']);
   });
 
