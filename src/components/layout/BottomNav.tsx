@@ -1,4 +1,4 @@
-import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Flame, Dumbbell, LayoutDashboard } from 'lucide-react';
+import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -28,7 +28,7 @@ const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] =
 // the Dad pages turn the bar into its own app; IMIAH goes back to the main app
 const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'new',      icon: LayoutDashboard, label: 'nav.dadOverall'  },
-  { page: 'calories', icon: Flame,           label: 'nav.dadCalories' },
+  { page: 'diet', icon: Apple,           label: 'nav.dadDiet' },
   { page: 'workout',  icon: Dumbbell,        label: 'nav.dadWorkout'  },
   { page: 'today',    icon: Home,            label: 'nav.imiah'       },
 ];

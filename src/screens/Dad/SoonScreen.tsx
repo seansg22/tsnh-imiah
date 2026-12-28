@@ -1,7 +1,7 @@
 import { useLang } from '../../i18n/langContext';
 import type { UiKey } from '../../i18n/ui';
 
-// ponytail: placeholder for the Dad Calories and Workout pages, replace with the real screens
+// ponytail: placeholder for the Dad Overall and Workout pages, replace with the real screens
 export function SoonScreen({ title }: { title: UiKey }) {
   const { t } = useLang();
   return (

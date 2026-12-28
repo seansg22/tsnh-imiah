@@ -239,7 +239,7 @@ function RollModal({ onApply, onClose }: { onApply: (e: Entry) => void; onClose:
       <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadCalories')}</h1>
+            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadDiet')}</h1>
             <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
           </div>
           <button
@@ -294,7 +294,7 @@ function RollModal({ onApply, onClose }: { onApply: (e: Entry) => void; onClose:
   );
 }
 
-export function CaloriesScreen() {
+export function DietScreen() {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<Entry[]>(loadHistory);
@@ -306,7 +306,7 @@ export function CaloriesScreen() {
   return (
     <>
     <div className="fade-in px-4 pt-6 pb-32">
-      <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadCalories')}</h1>
+      <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadDiet')}</h1>
       <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
 
       <button

@@ -14,7 +14,7 @@ import { AIScreen } from './screens/AI/AIScreen';
 import { DiaryScreen } from './screens/Diary/DiaryScreen';
 import { FoodScreen } from './screens/Food/FoodScreen';
 import { MomScreen } from './screens/Mom/MomScreen';
-import { CaloriesScreen } from './screens/Dad/CaloriesScreen';
+import { DietScreen } from './screens/Dad/DietScreen';
 import { SoonScreen } from './screens/Dad/SoonScreen';
 import { OverdueBanner } from './components/banners/OverdueBanner';
 import { FoodDiaryBanner } from './components/banners/FoodDiaryBanner';
@@ -59,7 +59,7 @@ function AppContent() {
     food: <FoodScreen />,
     mom: <MomScreen />,
     new: <SoonScreen title="nav.dadOverall" />,
-    calories: <CaloriesScreen />,
+    diet: <DietScreen />,
     workout: <SoonScreen title="nav.dadWorkout" />,
     growth: <GrowthScreen />,
     fooddiary: <DiaryScreen />, // food diary and sleep diary share one page
