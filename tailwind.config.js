@@ -4,13 +4,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        cream: '#FFF8F2',
-        peach: '#FFAB76',
-        peachLight: '#FFE3CC',
-        peachDark: '#E8875A',
-        warm: '#F5E6D3',
-        'app-text': '#3D2B1F',
-        textMuted: '#9B7B6E',
+        // colors are CSS variables (src/index.css) so the Dad sub app can swap the palette
+        cream: 'rgb(var(--c-cream) / <alpha-value>)',
+        peach: 'rgb(var(--c-peach) / <alpha-value>)',
+        peachLight: 'rgb(var(--c-peachLight) / <alpha-value>)',
+        peachDark: 'rgb(var(--c-peachDark) / <alpha-value>)',
+        peachMid: 'rgb(var(--c-peachMid) / <alpha-value>)',
+        peachSoft: 'rgb(var(--c-peachSoft) / <alpha-value>)',
+        pageTop: 'rgb(var(--c-pageTop) / <alpha-value>)',
+        pageBottom: 'rgb(var(--c-pageBottom) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        warm: 'rgb(var(--c-warm) / <alpha-value>)',
+        'app-text': 'rgb(var(--c-appText) / <alpha-value>)',
+        textMuted: 'rgb(var(--c-textMuted) / <alpha-value>)',
         success: '#82C785',
       },
       fontFamily: {

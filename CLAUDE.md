@@ -31,5 +31,24 @@ Users already have data in `localStorage`. When a feature changes the shape of s
 
 1. **`src/types/index.ts`** — add the page name to the `Page` union type.
 2. **`src/components/layout/BottomNav.tsx`** — add `{ page, icon, label }` to `homeOptions` or `progressOptions`. Add the page to `isHomeActive` or `isProgressActive` if needed.
-3. **`src/screens/`** — create the screen component. Root div must use `fade-in` class and `px-4 pt-6` padding. Title: `text-2xl font-extrabold text-app-text`. Subtitle: `text-sm text-textMuted mt-1`.
+3. **`src/screens/`** — create the screen component. Follow the page header rule below.
 4. **`src/App.tsx`** — import the screen and add it to the `pages` record.
+
+## Page header
+
+Every page, in the IMIAH app and the Dad sub app, uses the same header. Do not add an icon next to the title.
+
+- Root div: `fade-in` class and `px-4 pt-6` padding.
+- Title: `<h1 className="text-2xl font-extrabold text-app-text">`.
+- Subtitle (optional): `<p className="text-sm text-textMuted mt-1">`.
+
+## Dad sub app
+
+The Dad pages (`new` = Overall, `calories`, `workout`) are a sub app inside IMIAH, in `src/screens/Dad/`.
+
+- **Pages:** `isDadPage` in `src/lib/dadPage.ts` lists them. Add a new Dad page there, in the `Page` type, and in the `pages` record in `src/App.tsx`.
+- **Bottom bar:** on a Dad page, `BottomNav` shows `dadTabs` (Overall, Calories, Workout, IMIAH) instead of the normal bar. IMIAH goes back to the `today` page. Add a new Dad tab to `dadTabs`. The bar has 4 columns, so a 5th tab needs a layout change.
+- **Theme:** `AppShell` sets `data-theme="gym"` on Dad pages. It is a dark purple theme (near-black navy, magenta to violet gradient) and only changes colors, not the component design. The palette is the CSS variables in `src/index.css`, and `tailwind.config.js` colors read them.
+- **Colors:** use theme color classes (`bg-surface`, `text-app-text`, `text-textMuted`, `peachDark`, `peachLight`, ...). Never hardcode hex or `rgba()` in Dad pages or shared components, and never use `bg-white` for cards (use `bg-surface`), or the theme cannot change them. For a colored shadow use `rgb(var(--c-peachDark)/0.3)`.
+- **Saved data:** the Dad roll history is in `localStorage` key `dad-eat-history`. The `Changing saved data` rules apply.
+- **Placeholders:** Calories and Workout are `SoonScreen` placeholders until built.

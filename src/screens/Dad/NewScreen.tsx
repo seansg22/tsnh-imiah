@@ -64,8 +64,8 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
         <div
           className={`absolute inset-0 rounded-2xl border-2 transition-all duration-500 ${
             landed
-              ? 'border-peachDark bg-gradient-to-r from-peachLight/70 via-white to-peachLight/70 shadow-[inset_0_0_14px_rgba(232,135,90,0.35)]'
-              : 'border-peachLight bg-white/60'
+              ? 'border-peachDark bg-gradient-to-r from-peachLight/70 via-surface to-peachLight/70 shadow-[inset_0_0_14px_rgb(var(--c-peachDark)/0.35)]'
+              : 'border-peachLight bg-surface/60'
           }`}
         />
         <ChevronRight
@@ -241,20 +241,13 @@ export function NewScreen() {
   }
 
   return (
-    <div className="fade-in px-4 pt-4 pb-32">
-      <div className="flex items-center gap-3">
-        <span className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-peachLight to-[#FFD2B0] flex items-center justify-center shadow-[0_6px_14px_rgba(232,135,90,0.3)]">
-          <Dices size={22} strokeWidth={2.2} className="text-peachDark" />
-        </span>
-        <div>
-          <h1 className="text-xl font-extrabold text-app-text leading-tight">{t('nav.new')}</h1>
-          <p className="text-xs text-textMuted">{t('eat.subtitle')}</p>
-        </div>
-      </div>
+    <div className="fade-in px-4 pt-6 pb-32">
+      <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadOverall')}</h1>
+      <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
 
       <div
-        className={`relative mt-3 bg-white rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
-          rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgba(232,135,90,0.55)]' : ''
+        className={`relative mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
+          rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgb(var(--c-peachDark)/0.55)]' : ''
         }`}
       >
         <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
@@ -275,18 +268,18 @@ export function NewScreen() {
         <button
           onClick={roll}
           disabled={rolling}
-          className="relative overflow-hidden flex-1 h-12 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
+          className="relative overflow-hidden flex-1 h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform disabled:active:scale-100"
         >
           {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
-          <Dices size={22} strokeWidth={2.2} className={`relative ${rolling ? 'animate-spin' : ''}`} />
+          <Dices size={16} strokeWidth={2.4} className={`relative ${rolling ? 'animate-spin' : ''}`} />
           <span className="relative">{rolling ? t('eat.rolling') : morning ? t('eat.again') : t('eat.go')}</span>
         </button>
         <button
           onClick={apply}
           disabled={rolling || applied || !morning}
-          className="h-12 px-5 rounded-full bg-white border-2 border-peachDark text-peachDark font-extrabold text-base flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"
+          className="h-10 px-4 rounded-full bg-surface border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"
         >
-          <Check size={20} strokeWidth={2.6} />
+          <Check size={16} strokeWidth={2.6} />
           {applied ? t('eat.applied') : t('eat.apply')}
         </button>
       </div>
@@ -296,7 +289,7 @@ export function NewScreen() {
           <h2 className="text-base font-extrabold text-app-text mb-2">{t('eat.history')}</h2>
           <div className="flex flex-col gap-2">
             {history.map(e => (
-              <div key={e.at} className={`fade-in bg-white rounded-2xl px-4 py-3 ${cardShadow}`}>
+              <div key={e.at} className={`fade-in bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold text-textMuted">
                     {new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}

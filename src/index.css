@@ -2,6 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
+/* palette as r g b, used by tailwind.config.js. The Dad sub app swaps it for a dark gym look (AppShell sets data-theme). */
+:root {
+  --c-cream: 255 248 242;
+  --c-peach: 255 171 118;
+  --c-peachLight: 255 227 204;
+  --c-peachDark: 232 135 90;
+  --c-peachMid: 242 154 112;
+  --c-peachSoft: 255 210 176;
+  --c-pageTop: 251 234 221;
+  --c-pageBottom: 243 232 220;
+  --c-surface: 255 255 255;
+  --c-warm: 245 230 211;
+  --c-appText: 61 43 31;
+  --c-textMuted: 155 123 110;
+  --c-shadow: 155 123 110;
+  --c-navShadow: 120 70 40;
+}
+[data-theme='gym'] {
+  --c-cream: 24 27 51;
+  --c-peach: 200 100 220;
+  --c-peachLight: 72 52 130;
+  --c-peachDark: 139 108 255;
+  --c-peachMid: 209 86 196;
+  --c-peachSoft: 108 76 190;
+  --c-pageTop: 9 12 26;
+  --c-pageBottom: 5 7 15;
+  --c-surface: 15 18 36;
+  --c-warm: 30 34 60;
+  --c-appText: 241 243 255;
+  --c-textMuted: 148 153 184;
+  --c-shadow: 0 0 0;
+  --c-navShadow: 0 0 0;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
