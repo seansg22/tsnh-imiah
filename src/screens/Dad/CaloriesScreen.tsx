@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Sparkles, Sunrise, Sun, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Plus, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import type { UiKey } from '../../i18n/ui';
-import { cardShadow } from '../../components/shared/cardStyle';
+import { cardShadow, pageBg } from '../../components/shared/cardStyle';
 
 import { addToday, dayKcal, dishSub, MAX_KCAL, onePerDay, rollDay, type Dish, type Entry } from '../../lib/dadFood';
 import { LUNCH } from '../../data/dadLunch';
@@ -196,35 +196,27 @@ function loadHistory(): Entry[] {
   }
 }
 
-export function NewScreen() {
-  const { t, lang } = useLang();
+// full page modal: roll, then Apply hands the roll to the screen (which closes the modal)
+function RollModal({ onApply, onClose }: { onApply: (e: Entry) => void; onClose: () => void }) {
+  const { t } = useLang();
   const [id, setId] = useState(0);
   const [morning, setMorning] = useState<Spin | null>(null);
   const [lunch, setLunch] = useState<Spin | null>(null);
   const [morningDrink, setMorningDrink] = useState<Spin | null>(null);
   const [lunchDrink, setLunchDrink] = useState<Spin | null>(null);
   const [rolling, setRolling] = useState(false);
-  const [applied, setApplied] = useState(false); // this roll is already in history
-  const [history, setHistory] = useState<Entry[]>(loadHistory);
-
-  useEffect(() => {
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
-  }, [history]);
 
   const done = useCallback(() => setRolling(false), []);
 
-  // the Apply button: only now the roll goes to history
   function apply() {
-    if (rolling || applied || !morning || !lunch || !morningDrink || !lunchDrink) return;
-    const entry: Entry = {
+    if (rolling || !morning || !lunch || !morningDrink || !lunchDrink) return;
+    onApply({
       at: new Date().toISOString(),
       morning: morning.strip[FILLER],
       lunch: lunch.strip[FILLER],
       morningDrink: morningDrink.strip[FILLER],
       lunchDrink: lunchDrink.strip[FILLER],
-    };
-    setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
-    setApplied(true);
+    });
   }
 
   function roll() {
@@ -236,35 +228,50 @@ export function NewScreen() {
     setLunch(makeSpin(next, LUNCH, r.lunch));
     setMorningDrink(makeSpin(next, MORNING_DRINKS, r.morningDrink));
     setLunchDrink(makeSpin(next, LUNCH_DRINKS, r.lunchDrink));
-    setApplied(false);
     setRolling(true);
   }
 
   return (
-    <div className="fade-in px-4 pt-6 pb-32">
-      <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadOverall')}</h1>
-      <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
+    <div
+      className={`fixed top-0 inset-x-0 mx-auto z-[100] flex flex-col ${pageBg} w-full max-w-[430px] fade-in`}
+      style={{ height: '100dvh' }}
+    >
+      <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadCalories')}</h1>
+            <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label={t('eat.close')}
+            className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+          >
+            <X size={22} strokeWidth={2.4} />
+          </button>
+        </div>
 
-      <div
-        className={`relative mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
-          rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgb(var(--c-peachDark)/0.55)]' : ''
-        }`}
-      >
-        <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
-        <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
-        <Slot label="eat.lunch" Icon={Sun} food={lunch} drink={lunchDrink} foodMs={3400} drinkMs={3900} foodRow={ROW_DETAIL} onDone={done} />
-        {/* always shown, so the card height never jumps; '-' until a roll has landed */}
-        <div className="text-center text-sm font-extrabold text-peachDark">
-          {t('eat.totalDay', {
-            kcal: !rolling && morning && lunch && morningDrink && lunchDrink
-              ? dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] })
-              : '-',
-            max: MAX_KCAL,
-          })}
+        <div
+          className={`relative mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
+            rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgb(var(--c-peachDark)/0.55)]' : ''
+          }`}
+        >
+          <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
+          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
+          <Slot label="eat.lunch" Icon={Sun} food={lunch} drink={lunchDrink} foodMs={3400} drinkMs={3900} foodRow={ROW_DETAIL} onDone={done} />
+          {/* always shown, so the card height never jumps; '-' until a roll has landed */}
+          <div className="text-center text-sm font-extrabold text-peachDark">
+            {t('eat.totalDay', {
+              kcal: !rolling && morning && lunch && morningDrink && lunchDrink
+                ? dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] })
+                : '-',
+              max: MAX_KCAL,
+            })}
+          </div>
         </div>
       </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="flex gap-2 px-4 pt-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         <button
           onClick={roll}
           disabled={rolling}
@@ -276,13 +283,39 @@ export function NewScreen() {
         </button>
         <button
           onClick={apply}
-          disabled={rolling || applied || !morning}
+          disabled={rolling || !morning}
           className="h-10 px-4 rounded-full bg-surface border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"
         >
           <Check size={16} strokeWidth={2.6} />
-          {applied ? t('eat.applied') : t('eat.apply')}
+          {t('eat.apply')}
         </button>
       </div>
+    </div>
+  );
+}
+
+export function CaloriesScreen() {
+  const { t, lang } = useLang();
+  const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState<Entry[]>(loadHistory);
+
+  useEffect(() => {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
+  }, [history]);
+
+  return (
+    <>
+    <div className="fade-in px-4 pt-6 pb-32">
+      <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadCalories')}</h1>
+      <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
+
+      <button
+        onClick={() => setOpen(true)}
+        className="mt-3 w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform"
+      >
+        <Plus size={16} strokeWidth={2.6} />
+        {t('eat.open')}
+      </button>
 
       {history.length > 0 && (
         <div className="mt-7">
@@ -325,5 +358,16 @@ export function NewScreen() {
         </div>
       )}
     </div>
+    {/* outside the fade-in div: its transform would trap this fixed modal under the bottom bar */}
+      {open && (
+        <RollModal
+          onClose={() => setOpen(false)}
+          onApply={entry => {
+            setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
