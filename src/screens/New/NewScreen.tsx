@@ -1,0 +1,321 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Coffee, Dices, Sparkles, Sunrise, Sun, Trash2 } from 'lucide-react';
+import { useLang } from '../../i18n/langContext';
+import type { UiKey } from '../../i18n/ui';
+import { cardShadow } from '../../components/shared/cardStyle';
+
+import { addToday, dayKcal, dishSub, MAX_KCAL, onePerDay, rollDay, type Dish, type Entry } from '../../lib/dadFood';
+import { LUNCH } from '../../data/dadLunch';
+import { MORNING } from '../../data/dadMorning';
+import { LUNCH_DRINKS, MORNING_DRINKS } from '../../data/dadDrinks';
+
+// ponytail: random picks, with the one rule that morning + lunch stay under MAX_KCAL (rollDay in lib/dadFood)
+// lunch list: src/data/dadLunch.ts, drinks: src/data/dadDrinks.ts (a separate roll from the food)
+// The least height of a reel row. A reel grows to fit its tallest item once it spins, because on a small
+// screen a long name wraps to two lines (measured in Reel).
+const ROW = 60; // a name and its calories (morning food, drinks)
+const ROW_DETAIL = 84; // the lunch reel: name, toppings line and calories
+const FILLER = 22; // rows that fly by before the result
+const rand = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+// sparkles fly out from the result row when a reel lands
+const BURST = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2;
+  return { dx: Math.round(Math.cos(a) * 150), dy: Math.round(Math.sin(a) * 46) };
+});
+
+type Spin = { id: number; strip: Dish[] };
+
+// the result is chosen by rollDay (it has to fit the calorie rule), the rows that fly by are random
+function makeSpin(id: number, list: Dish[], result: Dish): Spin {
+  const strip = Array.from({ length: FILLER }, () => rand(list));
+  strip.push(result); // the result, at index FILLER
+  return { id, strip };
+}
+
+function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; onDone?: () => void; row?: number }) {
+  const { lang } = useLang();
+  const [go, setGo] = useState(false);
+  const [moving, setMoving] = useState(!!spin);
+  const [rowH, setRowH] = useState(row); // the real row height: the tallest item, never under `row`
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // the parent remounts this reel (key) for every spin, so state starts fresh
+  useEffect(() => {
+    if (!spin) return;
+    const a = setTimeout(() => {
+      // measure the tallest item (a long name wraps on a small screen), then start the spin at that height
+      let max = row;
+      for (const c of Array.from(stripRef.current?.children ?? [])) max = Math.max(max, (c as HTMLElement).scrollHeight);
+      setRowH(max);
+      setGo(true);
+    }, 40);
+    const b = setTimeout(() => { setMoving(false); onDone?.(); }, ms + 40);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [spin, ms, onDone, row]);
+
+  const landed = !!spin && !moving;
+  const y = go ? -FILLER * rowH : 0; // the single visible row ends on the result
+
+  return (
+    <div className="relative">
+      <div className="relative overflow-hidden rounded-2xl bg-cream transition-[height] duration-200" style={{ height: rowH }}>
+        {/* the frame: the only border, so nothing doubles up at the edges */}
+        <div
+          className={`absolute inset-0 rounded-2xl border-2 transition-all duration-500 ${
+            landed
+              ? 'border-peachDark bg-gradient-to-r from-peachLight/70 via-white to-peachLight/70 shadow-[inset_0_0_14px_rgba(232,135,90,0.35)]'
+              : 'border-peachLight bg-white/60'
+          }`}
+        />
+        <ChevronRight
+          size={18}
+          strokeWidth={3}
+          className={`absolute left-3 text-peachDark transition-opacity duration-300 ${spin ? 'opacity-100' : 'opacity-40'}`}
+          style={{ top: (rowH - 18) / 2 }}
+        />
+        <ChevronLeft
+          size={18}
+          strokeWidth={3}
+          className={`absolute right-3 text-peachDark transition-opacity duration-300 ${spin ? 'opacity-100' : 'opacity-40'}`}
+          style={{ top: (rowH - 18) / 2 }}
+        />
+
+        {spin ? (
+          <div style={{ height: rowH }}>
+            <div
+              ref={stripRef}
+              className="relative"
+              style={{
+                transform: `translateY(${y}px)`,
+                filter: moving ? 'blur(1.2px)' : 'none',
+                transition: go
+                  ? `transform ${ms}ms cubic-bezier(0.12, 0.65, 0.12, 1), filter 350ms`
+                  : 'none',
+              }}
+            >
+              {spin.strip.map((d, i) => {
+                const isResult = i === FILLER;
+                return (
+                  <div
+                    key={i}
+                    className="flex flex-col items-center justify-center px-9 py-1.5 text-center leading-tight"
+                    style={{ minHeight: rowH }}
+                  >
+                    {/* the result row has its larger size from the start, so the measured height is the final one */}
+                    <span
+                      className={
+                        isResult
+                          ? `text-base font-extrabold ${landed ? 'dad-pop text-peachDark' : 'text-app-text'}`
+                          : 'text-sm font-bold text-app-text'
+                      }
+                    >
+                      {d[lang]}
+                    </span>
+                    {d.detail && <span className="text-xs text-textMuted leading-snug">{d.detail}</span>}
+                    {d.kcal ? <span className="text-xs font-semibold text-textMuted">~{d.kcal} kcal</span> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div
+            className="absolute inset-x-0 flex items-center justify-center text-3xl font-extrabold text-peachDark/50 animate-pulse"
+            style={{ top: 0, height: row }}
+          >
+            ?
+          </div>
+        )}
+      </div>
+
+      {/* sparkles, outside the clipped window so they can fly out */}
+      {landed && (
+        <div className="absolute left-1/2 pointer-events-none" style={{ top: rowH / 2 }}>
+          {BURST.map((b, i) => (
+            <Sparkles
+              key={i}
+              size={14}
+              strokeWidth={2.4}
+              className="dad-burst absolute -ml-[7px] -mt-[7px] text-peachDark"
+              style={{ ['--dx' as string]: `${b.dx}px`, ['--dy' as string]: `${b.dy}px` }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Slot({ label, Icon, food, drink, foodMs, drinkMs, foodRow, onDone }: { label: UiKey; Icon: React.ElementType; food: Spin | null; drink: Spin | null; foodMs: number; drinkMs: number; foodRow?: number; onDone?: () => void }) {
+  const { t } = useLang();
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-2">
+        <span className="w-7 h-7 rounded-full bg-peachLight/70 flex items-center justify-center">
+          <Icon size={16} strokeWidth={2.2} className="text-peachDark" />
+        </span>
+        <span className="text-base font-extrabold text-app-text">{t(label)}</span>
+      </div>
+      <Reel key={food?.id ?? 0} spin={food} ms={foodMs} row={foodRow} />
+      {/* the drink is its own roll, separate from the food */}
+      <div className="flex items-center gap-2 mt-3 mb-2">
+        <span className="w-7 h-7 rounded-full bg-peachLight/70 flex items-center justify-center">
+          <Coffee size={16} strokeWidth={2.2} className="text-peachDark" />
+        </span>
+        <span className="text-sm font-extrabold text-app-text">{t('eat.drink')}</span>
+      </div>
+      <Reel key={`d${drink?.id ?? 0}`} spin={drink} ms={drinkMs} onDone={onDone} />
+    </div>
+  );
+}
+
+// a drink under a history meal, only when the entry has one (old entries do not)
+function DrinkLine({ d }: { d: Dish }) {
+  const { lang } = useLang();
+  return (
+    <div className="flex items-center gap-2 text-xs font-medium text-textMuted ml-[23px] mt-0.5">
+      <Coffee size={13} strokeWidth={2.2} className="shrink-0" />
+      <span>
+        {d[lang]}
+        {dishSub(d) && ` · ${dishSub(d)}`}
+      </span>
+    </div>
+  );
+}
+
+const HISTORY_KEY = 'dad-eat-history';
+const HISTORY_MAX = 20;
+
+function loadHistory(): Entry[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+    return Array.isArray(raw) ? onePerDay(raw).slice(0, HISTORY_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function NewScreen() {
+  const { t, lang } = useLang();
+  const [id, setId] = useState(0);
+  const [morning, setMorning] = useState<Spin | null>(null);
+  const [lunch, setLunch] = useState<Spin | null>(null);
+  const [morningDrink, setMorningDrink] = useState<Spin | null>(null);
+  const [lunchDrink, setLunchDrink] = useState<Spin | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const [history, setHistory] = useState<Entry[]>(loadHistory);
+
+  useEffect(() => {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
+  }, [history]);
+
+  // changes only when a new roll starts (the reels remount then), so the lunch reel timer is not reset
+  const done = useCallback(() => {
+    setRolling(false);
+    if (!morning || !lunch || !morningDrink || !lunchDrink) return;
+    const entry: Entry = {
+      at: new Date().toISOString(),
+      morning: morning.strip[FILLER],
+      lunch: lunch.strip[FILLER],
+      morningDrink: morningDrink.strip[FILLER],
+      lunchDrink: lunchDrink.strip[FILLER],
+    };
+    setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
+  }, [morning, lunch, morningDrink, lunchDrink]);
+
+  function roll() {
+    if (rolling) return;
+    const next = id + 1;
+    setId(next);
+    const r = rollDay({ morning: MORNING, morningDrink: MORNING_DRINKS, lunch: LUNCH, lunchDrink: LUNCH_DRINKS });
+    setMorning(makeSpin(next, MORNING, r.morning));
+    setLunch(makeSpin(next, LUNCH, r.lunch));
+    setMorningDrink(makeSpin(next, MORNING_DRINKS, r.morningDrink));
+    setLunchDrink(makeSpin(next, LUNCH_DRINKS, r.lunchDrink));
+    setRolling(true);
+  }
+
+  return (
+    <div className="fade-in px-4 pt-6 pb-32">
+      <div className="flex items-center gap-3">
+        <span className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-peachLight to-[#FFD2B0] flex items-center justify-center shadow-[0_6px_14px_rgba(232,135,90,0.3)]">
+          <Dices size={26} strokeWidth={2.2} className="text-peachDark" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-extrabold text-app-text leading-tight">{t('nav.new')}</h1>
+          <p className="text-sm text-textMuted mt-0.5">{t('eat.subtitle')}</p>
+        </div>
+      </div>
+
+      <div
+        className={`relative mt-5 bg-white rounded-3xl p-4 flex flex-col gap-4 transition-shadow duration-500 ${cardShadow} ${
+          rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgba(232,135,90,0.55)]' : ''
+        }`}
+      >
+        <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
+        <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
+        <Slot label="eat.lunch" Icon={Sun} food={lunch} drink={lunchDrink} foodMs={3400} drinkMs={3900} foodRow={ROW_DETAIL} onDone={done} />
+        {!rolling && morning && lunch && morningDrink && lunchDrink && (
+          <div className="fade-in text-center text-sm font-extrabold text-peachDark">
+            {t('eat.totalDay', {
+              kcal: dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] }),
+              max: MAX_KCAL,
+            })}
+          </div>
+        )}
+      </div>
+
+      <button
+        onClick={roll}
+        disabled={rolling}
+        className="relative overflow-hidden mt-5 w-full h-14 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
+      >
+        {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
+        <Dices size={22} strokeWidth={2.2} className={`relative ${rolling ? 'animate-spin' : ''}`} />
+        <span className="relative">{rolling ? t('eat.rolling') : morning ? t('eat.again') : t('eat.go')}</span>
+      </button>
+
+      {history.length > 0 && (
+        <div className="mt-7">
+          <h2 className="text-base font-extrabold text-app-text mb-2">{t('eat.history')}</h2>
+          <div className="flex flex-col gap-2">
+            {history.map(e => (
+              <div key={e.at} className={`fade-in bg-white rounded-2xl px-4 py-3 ${cardShadow}`}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-semibold text-textMuted">
+                    {new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {dayKcal(e) > 0 && <span className="font-extrabold text-peachDark"> · {t('eat.total', { kcal: dayKcal(e) })}</span>}
+                  </span>
+                  <button
+                    onClick={() => setHistory(h => h.filter(x => x.at !== e.at))}
+                    aria-label={t('eat.delete')}
+                    className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+                  >
+                    <Trash2 size={16} strokeWidth={2} />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 text-sm font-bold text-app-text">
+                  <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0" />
+                  <span>
+                    {e.morning[lang]}
+                    {dishSub(e.morning) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.morning)}</span>}
+                  </span>
+                </div>
+                {e.morningDrink && <DrinkLine d={e.morningDrink} />}
+                <div className="flex items-center gap-2 text-sm font-bold text-app-text mt-1">
+                  <Sun size={15} strokeWidth={2.2} className="text-peachDark shrink-0" />
+                  <span>
+                    {e.lunch[lang]}
+                    {dishSub(e.lunch) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.lunch)}</span>}
+                  </span>
+                </div>
+                {e.lunchDrink && <DrinkLine d={e.lunchDrink} />}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

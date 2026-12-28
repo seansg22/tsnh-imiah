@@ -62,3 +62,25 @@ body {
   .advice-orbit, .advice-glow, .advice-float, .advice-shimmer { animation: none; }
   .advice-shimmer { color: #9B7B6E; background: none; }
 }
+
+/* Dad page: reel landing pop, sparkle burst, button shine */
+@keyframes dadPop {
+  0%   { transform: scale(0.8); opacity: 0.3; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes dadBurst {
+  0%   { transform: translate(0, 0) scale(0.3); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.1); opacity: 0; }
+}
+@keyframes dadShine {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to   { transform: translateX(220%) skewX(-20deg); }
+}
+.dad-pop { animation: dadPop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.dad-burst { animation: dadBurst 0.9s ease-out forwards; }
+.dad-shine { animation: dadShine 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dad-pop, .dad-burst, .dad-shine { animation: none; }
+  .dad-burst { opacity: 0; }
+}

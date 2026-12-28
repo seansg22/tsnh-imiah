@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart } from 'lucide-react';
+import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -13,6 +13,7 @@ const homeOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'insights', icon: Sparkles,     label: 'nav.insights' },
   { page: 'food',     icon: Utensils,     label: 'nav.food'     },
   { page: 'mom',      icon: Heart,        label: 'nav.mom'      },
+  { page: 'new',      icon: Dices,        label: 'nav.new'      },
 ];
 
 const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
@@ -37,7 +38,7 @@ export function BottomNav() {
   const homeMenuRef = useRef<HTMLDivElement>(null);
 
   const isProgressActive = state.currentPage === 'milestones' || state.currentPage === 'growth' || state.currentPage === 'fooddiary' || state.currentPage === 'sleep' || state.currentPage === 'babyprofile' || state.currentPage === 'wonderweek';
-  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'mom';
+  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'mom' || state.currentPage === 'new';
   const { currentWeek } = useBabyAge(state.babyProfile?.birthDate ?? null);
   const achieved = new Set(state.achievedMilestones);
   const skipped = new Set(state.skippedMilestones);
