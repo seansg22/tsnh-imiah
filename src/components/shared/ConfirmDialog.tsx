@@ -23,7 +23,7 @@ export function ConfirmDialog({ onConfirm, onCancel }: { onConfirm: () => void; 
       <div
         role="alertdialog"
         aria-modal="true"
-        className="w-full max-w-[320px] rounded-2xl bg-white p-5 shadow-xl"
+        className="w-full max-w-[320px] rounded-2xl bg-surface p-5 shadow-xl"
         onClick={e => e.stopPropagation()}
       >
         <p className="text-base font-extrabold text-app-text">{t('confirm.deleteTitle')}</p>

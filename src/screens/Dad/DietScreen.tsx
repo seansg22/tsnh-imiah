@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Pencil, Plus, Search, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
+import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, Dices, Pencil, Plus, Search, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
-import type { UiKey } from '../../i18n/ui';
 import { cardShadow, pageBg } from '../../components/shared/cardStyle';
+import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
+import { DateInput } from '../../components/shared/DateInput';
 
-import { addToday, dayKcal, dishSub, MAX_KCAL, onePerDay, matchDish, rollDay, withCurrent, type Dish, type Entry } from '../../lib/dadFood';
+import { addEntry, atOfDate, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, onePerDay, matchDish, rollDay, withCurrent, type Dish, type Entry } from '../../lib/dadFood';
 import { LUNCH } from '../../data/dadLunch';
 import { MORNING } from '../../data/dadMorning';
 import { LUNCH_DRINKS, MORNING_DRINKS } from '../../data/dadDrinks';
 
-// ponytail: random picks, with the one rule that morning + lunch stay under MAX_KCAL (rollDay in lib/dadFood)
-// lunch list: src/data/dadLunch.ts, drinks: src/data/dadDrinks.ts (a separate roll from the food)
+// ponytail: the system pick is rollDay (lib/dadFood), it keeps morning + lunch under MAX_KCAL
+// lunch list: src/data/dadLunch.ts, drinks: src/data/dadDrinks.ts (a separate pick from the food)
 // The least height of a reel row. A reel grows to fit its tallest item once it spins, because on a small
 // screen a long name wraps to two lines (measured in Reel).
 const ROW = 44; // a name and its calories (morning food, drinks)
-const ROW_DETAIL = 66; // the lunch reel: name, toppings line and calories
+const GLOW_MS = 1400; // how long a landed reel glows before it settles
 const FILLER = 22; // rows that fly by before the result
 const rand = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -33,9 +34,24 @@ function makeSpin(id: number, list: Dish[], result: Dish): Spin {
   return { id, strip };
 }
 
-function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; onDone?: () => void; row?: number }) {
+// one row of text: the dish name and its calories
+function Cell({ d, label, big, glow, minH }: { d?: Dish; label?: string; big?: boolean; glow?: boolean; minH: number }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-8 py-1 text-center leading-tight" style={{ minHeight: minH }}>
+      {/* the result row has its larger size from the start, so the measured height is the final one */}
+      <span className={big ? `text-base font-extrabold ${glow ? 'dad-pop text-peachDark' : 'text-app-text'}` : 'text-sm font-bold text-app-text'}>{d ? d.en : label}</span>
+      {d?.kcal ? <span className="text-xs font-semibold text-textMuted">~{d.kcal} kcal</span> : null}
+    </div>
+  );
+}
+
+// A slot. With a spin it rolls to the result. Without one it shows `value` (or `empty`) in the same frame the
+// reel has once it lands, so a hand pick and a system pick look the same.
+function Reel({ spin, value, empty, ms = 0, onDone, row = ROW }: { spin: Spin | null; value?: Dish; empty?: string; ms?: number; onDone?: () => void; row?: number }) {
   const [go, setGo] = useState(false);
   const [moving, setMoving] = useState(!!spin);
+  // the glow (highlight, sparkles) plays when a reel lands, then settles, so a hand pick and a system pick rest the same
+  const [glow, setGlow] = useState(false);
   const [rowH, setRowH] = useState(row); // the real row height: the tallest item, never under `row`
   const stripRef = useRef<HTMLDivElement>(null);
 
@@ -49,20 +65,20 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
       setRowH(max);
       setGo(true);
     }, 40);
-    const b = setTimeout(() => { setMoving(false); onDone?.(); }, ms + 40);
-    return () => { clearTimeout(a); clearTimeout(b); };
+    const b = setTimeout(() => { setMoving(false); setGlow(true); onDone?.(); }, ms + 40);
+    const c = setTimeout(() => setGlow(false), ms + 40 + GLOW_MS);
+    return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
   }, [spin, ms, onDone, row]);
 
-  const landed = !!spin && !moving;
   const y = go ? -FILLER * rowH : 0; // the single visible row ends on the result
 
   return (
     <div className="relative">
-      <div className="relative overflow-hidden rounded-2xl bg-cream transition-[height] duration-200" style={{ height: rowH }}>
+      <div className="relative overflow-hidden rounded-2xl bg-cream transition-[height] duration-200" style={spin ? { height: rowH } : { minHeight: row }}>
         {/* the frame: the only border, so nothing doubles up at the edges */}
         <div
           className={`absolute inset-0 rounded-2xl border-2 transition-all duration-500 ${
-            landed
+            glow
               ? 'border-peachDark bg-gradient-to-r from-peachLight/70 via-surface to-peachLight/70 shadow-[inset_0_0_14px_rgb(var(--c-peachDark)/0.35)]'
               : 'border-peachLight bg-surface/60'
           }`}
@@ -70,14 +86,14 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
         <ChevronRight
           size={18}
           strokeWidth={3}
-          className={`absolute left-3 text-peachDark transition-opacity duration-300 ${spin ? 'opacity-100' : 'opacity-40'}`}
-          style={{ top: (rowH - 18) / 2 }}
+          className={`absolute left-3 text-peachDark transition-opacity duration-500 ${glow ? 'opacity-100' : 'opacity-50'}`}
+          style={spin ? { top: (rowH - 18) / 2 } : { top: '50%', marginTop: -9 }}
         />
         <ChevronLeft
           size={18}
           strokeWidth={3}
-          className={`absolute right-3 text-peachDark transition-opacity duration-300 ${spin ? 'opacity-100' : 'opacity-40'}`}
-          style={{ top: (rowH - 18) / 2 }}
+          className={`absolute right-3 text-peachDark transition-opacity duration-500 ${glow ? 'opacity-100' : 'opacity-50'}`}
+          style={spin ? { top: (rowH - 18) / 2 } : { top: '50%', marginTop: -9 }}
         />
 
         {spin ? (
@@ -95,41 +111,19 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
             >
               {spin.strip.map((d, i) => {
                 const isResult = i === FILLER;
-                return (
-                  <div
-                    key={i}
-                    className="flex flex-col items-center justify-center px-8 py-1 text-center leading-tight"
-                    style={{ minHeight: rowH }}
-                  >
-                    {/* the result row has its larger size from the start, so the measured height is the final one */}
-                    <span
-                      className={
-                        isResult
-                          ? `text-base font-extrabold ${landed ? 'dad-pop text-peachDark' : 'text-app-text'}`
-                          : 'text-sm font-bold text-app-text'
-                      }
-                    >
-                      {d.en}
-                    </span>
-                    {d.detail && <span className="text-xs text-textMuted leading-snug">{d.detail}</span>}
-                    {d.kcal ? <span className="text-xs font-semibold text-textMuted">~{d.kcal} kcal</span> : null}
-                  </div>
-                );
+                return <Cell key={i} d={d} big={isResult} glow={isResult && glow} minH={rowH} />;
               })}
             </div>
           </div>
         ) : (
-          <div
-            className="absolute inset-x-0 flex items-center justify-center text-2xl font-extrabold text-peachDark/50 animate-pulse"
-            style={{ top: 0, height: row }}
-          >
-            ?
+          <div className="relative">
+            <Cell d={value} label={empty} big minH={row} />
           </div>
         )}
       </div>
 
       {/* sparkles, outside the clipped window so they can fly out */}
-      {landed && (
+      {glow && (
         <div className="absolute left-1/2 pointer-events-none" style={{ top: rowH / 2 }}>
           {BURST.map((b, i) => (
             <Sparkles
@@ -142,29 +136,6 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function Slot({ label, Icon, food, drink, foodMs, drinkMs, foodRow, onDone }: { label: UiKey; Icon: React.ElementType; food: Spin | null; drink: Spin | null; foodMs: number; drinkMs: number; foodRow?: number; onDone?: () => void }) {
-  const { t } = useLang();
-  return (
-    <div>
-      <div className="flex items-center gap-2 mb-1">
-        <span className="w-6 h-6 rounded-full bg-peachLight/70 flex items-center justify-center">
-          <Icon size={14} strokeWidth={2.2} className="text-peachDark" />
-        </span>
-        <span className="text-sm font-extrabold text-app-text">{t(label)}</span>
-      </div>
-      <Reel key={food?.id ?? 0} spin={food} ms={foodMs} row={foodRow} />
-      {/* the drink is its own roll, separate from the food */}
-      <div className="flex items-center gap-2 mt-2 mb-1">
-        <span className="w-6 h-6 rounded-full bg-peachLight/70 flex items-center justify-center">
-          <Coffee size={14} strokeWidth={2.2} className="text-peachDark" />
-        </span>
-        <span className="text-xs font-extrabold text-app-text">{t('eat.drink')}</span>
-      </div>
-      <Reel key={`d${drink?.id ?? 0}`} spin={drink} ms={drinkMs} onDone={onDone} />
     </div>
   );
 }
@@ -195,105 +166,8 @@ function loadHistory(): Entry[] {
   }
 }
 
-// full page modal: roll, then Apply hands the roll to the screen (which closes the modal)
-function RollModal({ onApply, onClose }: { onApply: (e: Entry) => void; onClose: () => void }) {
-  const { t } = useLang();
-  const [id, setId] = useState(0);
-  const [morning, setMorning] = useState<Spin | null>(null);
-  const [lunch, setLunch] = useState<Spin | null>(null);
-  const [morningDrink, setMorningDrink] = useState<Spin | null>(null);
-  const [lunchDrink, setLunchDrink] = useState<Spin | null>(null);
-  const [rolling, setRolling] = useState(false);
-
-  const done = useCallback(() => setRolling(false), []);
-
-  function apply() {
-    if (rolling || !morning || !lunch || !morningDrink || !lunchDrink) return;
-    onApply({
-      at: new Date().toISOString(),
-      morning: morning.strip[FILLER],
-      lunch: lunch.strip[FILLER],
-      morningDrink: morningDrink.strip[FILLER],
-      lunchDrink: lunchDrink.strip[FILLER],
-    });
-  }
-
-  function roll() {
-    if (rolling) return;
-    const next = id + 1;
-    setId(next);
-    const r = rollDay({ morning: MORNING, morningDrink: MORNING_DRINKS, lunch: LUNCH, lunchDrink: LUNCH_DRINKS });
-    setMorning(makeSpin(next, MORNING, r.morning));
-    setLunch(makeSpin(next, LUNCH, r.lunch));
-    setMorningDrink(makeSpin(next, MORNING_DRINKS, r.morningDrink));
-    setLunchDrink(makeSpin(next, LUNCH_DRINKS, r.lunchDrink));
-    setRolling(true);
-  }
-
-  return (
-    <div
-      className={`fixed top-0 inset-x-0 mx-auto z-[100] flex flex-col ${pageBg} w-full max-w-[430px] fade-in`}
-      style={{ height: '100dvh' }}
-    >
-      <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadDiet')}</h1>
-            <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label={t('eat.close')}
-            className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
-          >
-            <X size={22} strokeWidth={2.4} />
-          </button>
-        </div>
-
-        <div
-          className={`relative mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
-            rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgb(var(--c-peachDark)/0.55)]' : ''
-          }`}
-        >
-          <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
-          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
-          <Slot label="eat.lunch" Icon={Sun} food={lunch} drink={lunchDrink} foodMs={3400} drinkMs={3900} foodRow={ROW_DETAIL} onDone={done} />
-          {/* always shown, so the card height never jumps; '-' until a roll has landed */}
-          <div className="text-center text-sm font-extrabold text-peachDark">
-            {t('eat.totalDay', {
-              kcal: !rolling && morning && lunch && morningDrink && lunchDrink
-                ? dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] })
-                : '-',
-              max: MAX_KCAL,
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex gap-2 px-4 pt-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <button
-          onClick={roll}
-          disabled={rolling}
-          className="relative overflow-hidden flex-1 h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform disabled:active:scale-100"
-        >
-          {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
-          <Dices size={16} strokeWidth={2.4} className={`relative ${rolling ? 'animate-spin' : ''}`} />
-          <span className="relative">{rolling ? t('eat.rolling') : morning ? t('eat.again') : t('eat.go')}</span>
-        </button>
-        <button
-          onClick={apply}
-          disabled={rolling || !morning}
-          className="h-10 px-4 rounded-full bg-surface border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"
-        >
-          <Check size={16} strokeWidth={2.6} />
-          {t('eat.apply')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 type Field = 'morning' | 'morningDrink' | 'lunch' | 'lunchDrink';
+const REEL_MS: Record<Field, number> = { morning: 2400, morningDrink: 2900, lunch: 3400, lunchDrink: 3900 }; // staggered, the lunch drink lands last
 
 // full page list with a search box (there are too many dishes for a select). Tap a dish to pick it.
 function DishPicker({ title, options, current, optional, onPick, onClose }: { title: string; options: Dish[]; current?: Dish; optional?: boolean; onPick: (d?: Dish) => void; onClose: () => void }) {
@@ -338,21 +212,51 @@ function DishPicker({ title, options, current, optional, onPick, onClose }: { ti
   );
 }
 
-// full page modal: change the dishes of one history entry. Save is always clickable, over MAX_KCAL it shows an error instead.
-function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry) => void; onClose: () => void }) {
-  const { t } = useLang();
+type FormError = 'eat.tooMuch' | 'eat.dateTaken';
+
+// full page modal for a day's meals: a new record (date input, today by default) or an edit of a history entry
+// (the date is shown but cannot change). Pick each dish by hand or let the system pick all of them.
+// Save is always clickable, it shows an error instead when the day is over MAX_KCAL or the date already has a record.
+function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; isNew: boolean; history: Entry[]; onSave: (e: Entry) => void; onClose: () => void }) {
+  const { t, lang } = useLang();
   const [draft, setDraft] = useState(entry);
-  const [error, setError] = useState(false);
+  const [date, setDate] = useState(dateValue(entry.at));
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [picking, setPicking] = useState<{ field: Field; label: string; list: Dish[]; optional?: boolean } | null>(null);
+  const [spins, setSpins] = useState<Partial<Record<Field, Spin>>>({}); // a slot shows its reel after a system pick, until the user picks by hand
+  const [rolling, setRolling] = useState(false);
+  const [rolls, setRolls] = useState(0);
   const total = dayKcal(draft);
+  const done = useCallback(() => setRolling(false), []);
+
+  function roll() {
+    if (rolling) return;
+    setErrors([]);
+    const r = rollDay({ morning: MORNING, morningDrink: MORNING_DRINKS, lunch: LUNCH, lunchDrink: LUNCH_DRINKS });
+    const id = rolls + 1;
+    setRolls(id);
+    setDraft(d => ({ ...d, ...r }));
+    setSpins({
+      morning: makeSpin(id, MORNING, r.morning),
+      morningDrink: makeSpin(id, MORNING_DRINKS, r.morningDrink),
+      lunch: makeSpin(id, LUNCH, r.lunch),
+      lunchDrink: makeSpin(id, LUNCH_DRINKS, r.lunchDrink),
+    });
+    setRolling(true);
+  }
 
   function save() {
-    if (total > MAX_KCAL) return setError(true);
-    onSave(draft);
+    const at = isNew ? atOfDate(date, entry.at) : entry.at;
+    const found: FormError[] = [];
+    if (total > MAX_KCAL) found.push('eat.tooMuch');
+    if (isNew && dateTaken(history, at)) found.push('eat.dateTaken');
+    if (found.length) return setErrors(found);
+    onSave({ ...draft, at });
   }
 
   // a render function, not a component: a component declared here would remount on every change
   function pick({ label, Icon, field, list, optional }: { label: string; Icon: React.ElementType; field: Field; list: Dish[]; optional?: boolean }) {
+    const spin = spins[field];
     return (
       <div>
         <span className="flex items-center gap-2 mb-1 text-sm font-extrabold text-app-text">
@@ -361,13 +265,10 @@ function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry
         </span>
         <button
           onClick={() => setPicking({ field, label, list, optional })}
-          className="w-full flex items-center justify-between gap-2 rounded-2xl border-2 border-peachLight bg-surface text-app-text text-sm font-bold px-3 py-2 text-left active:scale-[0.99] transition"
+          disabled={rolling}
+          className="block w-full text-left active:scale-[0.99] transition"
         >
-          <span>
-            {draft[field]?.en ?? t('eat.none')}
-            {draft[field]?.kcal ? <span className="text-xs font-semibold text-textMuted"> ~{draft[field]?.kcal} kcal</span> : null}
-          </span>
-          <ChevronRight size={16} strokeWidth={2.6} className="text-peachDark shrink-0" />
+          <Reel key={spin?.id ?? 0} spin={spin ?? null} value={draft[field]} empty={t('eat.none')} ms={REEL_MS[field]} row={ROW} onDone={field === 'lunchDrink' ? done : undefined} />
         </button>
       </div>
     );
@@ -380,33 +281,58 @@ function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry
     >
       <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
         <div className="flex items-start justify-between">
-          <h1 className="text-2xl font-extrabold text-app-text">{t('eat.editTitle')}</h1>
+          <h1 className="text-2xl font-extrabold text-app-text">{isNew ? t('eat.open') : t('eat.editTitle')}</h1>
           <button
             onClick={onClose}
+            disabled={rolling}
             aria-label={t('eat.close')}
-            className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+            className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition disabled:opacity-40 disabled:active:scale-100"
           >
             <X size={22} strokeWidth={2.4} />
           </button>
         </div>
 
         <div className={`mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 ${cardShadow}`}>
+          <div>
+            <span className="flex items-center gap-2 mb-1 text-sm font-extrabold text-app-text">
+              <Calendar size={15} strokeWidth={2.2} className="text-peachDark" />
+              {t('eat.date')}
+            </span>
+            {isNew ? (
+              <DateInput compact value={date} onChange={v => { setDate(v); setErrors([]); }} />
+            ) : (
+              <div className="rounded-2xl border-2 border-peachLight bg-surface/60 px-3 py-2 text-sm font-bold text-textMuted">
+                {new Date(entry.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </div>
+            )}
+          </div>
+          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
           {pick({ label: t('eat.morning'), Icon: Sunrise, field: 'morning', list: MORNING })}
           {pick({ label: t('eat.drink'), Icon: Coffee, field: 'morningDrink', list: MORNING_DRINKS, optional: true })}
           <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
           {pick({ label: t('eat.lunch'), Icon: Sun, field: 'lunch', list: LUNCH })}
           {pick({ label: t('eat.drink'), Icon: Coffee, field: 'lunchDrink', list: LUNCH_DRINKS, optional: true })}
-          <div className={`text-center text-sm font-extrabold ${total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
-            {t('eat.totalDay', { kcal: total, max: MAX_KCAL })}
+          <div className={`text-center text-sm font-extrabold ${!rolling && total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
+            {t('eat.totalDay', { kcal: rolling ? '-' : total, max: MAX_KCAL })}
           </div>
-          {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t('eat.tooMuch', { max: MAX_KCAL })}</p>}
+          {errors.map(k => <p key={k} role="alert" className="text-center text-xs font-bold text-red-500">{t(k, { max: MAX_KCAL })}</p>)}
         </div>
       </div>
 
-      <div className="flex px-4 pt-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+      <div className="flex gap-2 px-4 pt-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <button
+          onClick={roll}
+          disabled={rolling}
+          className="relative overflow-hidden flex-1 h-10 rounded-full bg-surface border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition disabled:active:scale-100"
+        >
+          {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-peachDark/20" />}
+          <Dices size={16} strokeWidth={2.4} className={`relative ${rolling ? 'animate-spin' : ''}`} />
+          <span className="relative">{rolling ? t('eat.rolling') : rolls ? t('eat.again') : t('eat.go')}</span>
+        </button>
         <button
           onClick={save}
-          className="flex-1 h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform"
+          disabled={rolling}
+          className="disabled:opacity-40 disabled:active:scale-100 flex-1 h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform"
         >
           <Check size={16} strokeWidth={2.6} />
           {t('eat.save')}
@@ -421,8 +347,9 @@ function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry
           optional={picking.optional}
           onClose={() => setPicking(null)}
           onPick={dish => {
-            setError(false);
+            setErrors([]);
             setDraft(d => ({ ...d, [picking.field]: dish }));
+            setSpins(sp => ({ ...sp, [picking.field]: undefined }));
             setPicking(null);
           }}
         />
@@ -433,8 +360,8 @@ function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry
 
 export function DietScreen() {
   const { t, lang } = useLang();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Entry | null>(null);
+  const [form, setForm] = useState<{ entry: Entry; isNew: boolean } | null>(null); // a new record starts with a system pick for today
+  const [deleteAt, setDeleteAt] = useState<string | null>(null); // the entry waiting for "are you sure"
   const [history, setHistory] = useState<Entry[]>(loadHistory);
 
   useEffect(() => {
@@ -448,7 +375,7 @@ export function DietScreen() {
       <p className="text-sm text-textMuted mt-1">{t('eat.subtitle')}</p>
 
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => setForm({ isNew: true, entry: { at: new Date().toISOString(), ...rollDay({ morning: MORNING, morningDrink: MORNING_DRINKS, lunch: LUNCH, lunchDrink: LUNCH_DRINKS }) } })}
         className="mt-3 w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform"
       >
         <Plus size={16} strokeWidth={2.6} />
@@ -468,14 +395,14 @@ export function DietScreen() {
                   </span>
                   <span className="flex items-center gap-3">
                     <button
-                      onClick={() => setEditing(e)}
+                      onClick={() => setForm({ entry: e, isNew: false })}
                       aria-label={t('eat.edit')}
                       className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
                     >
                       <Pencil size={16} strokeWidth={2} />
                     </button>
                     <button
-                      onClick={() => setHistory(h => h.filter(x => x.at !== e.at))}
+                      onClick={() => setDeleteAt(e.at)}
                       aria-label={t('eat.delete')}
                       className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
                     >
@@ -506,22 +433,21 @@ export function DietScreen() {
       )}
     </div>
     {/* outside the fade-in div: its transform would trap this fixed modal under the bottom bar */}
-      {open && (
-        <RollModal
-          onClose={() => setOpen(false)}
-          onApply={entry => {
-            setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
-            setOpen(false);
-          }}
+      {deleteAt && (
+        <ConfirmDialog
+          onConfirm={() => { setHistory(h => h.filter(x => x.at !== deleteAt)); setDeleteAt(null); }}
+          onCancel={() => setDeleteAt(null)}
         />
       )}
-      {editing && (
+      {form && (
         <EditModal
-          entry={editing}
-          onClose={() => setEditing(null)}
+          entry={form.entry}
+          isNew={form.isNew}
+          history={history}
+          onClose={() => setForm(null)}
           onSave={entry => {
-            setHistory(h => h.map(x => (x.at === entry.at ? entry : x)));
-            setEditing(null);
+            setHistory(h => (form.isNew ? addEntry(h, entry) : h.map(x => (x.at === entry.at ? entry : x))).slice(0, HISTORY_MAX));
+            setForm(null);
           }}
         />
       )}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LUNCH } from '../data/dadLunch';
 import { LUNCH_DRINKS, MORNING_DRINKS } from '../data/dadDrinks';
 import { MORNING } from '../data/dadMorning';
-import { addToday, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, matchDish, onePerDay, rollDay, withCurrent, type Dish, type Entry } from './dadFood';
+import { addEntry, atOfDate, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, matchDish, onePerDay, rollDay, withCurrent, type Dish, type Entry } from './dadFood';
 
 describe('old saved history entries', () => {
   it('an entry saved before places existed is still a valid Dish', () => {
@@ -14,8 +14,8 @@ describe('old saved history entries', () => {
   it('an entry saved with place and calories keeps them, and dishSub shows calories but not the place', () => {
     const saved: Dish = { en: 'Pho', vi: 'Pho', place: 'Hawkerlab', kcal: 600 };
     expect(dishSub(saved)).toBe('~600 kcal');
-    expect(dishSub({ ...saved, detail: 'beef, greens' })).toBe('beef, greens · ~600 kcal');
-    expect(dishSub({ en: 'Bowl', vi: 'Bowl', detail: 'tofu' })).toBe('tofu');
+    expect(dishSub({ ...saved, detail: 'beef, greens' })).toBe('~600 kcal'); // detail is kept in the data but not shown
+    expect(dishSub({ en: 'Bowl', vi: 'Bowl', detail: 'tofu' })).toBe('');
     expect(dishSub({ ...saved, kcal: undefined })).toBe('');
     expect(dishSub({ en: 'Pho', vi: 'Phở bò' })).toBe('');
   });
@@ -26,11 +26,24 @@ describe('history, one record per day', () => {
   const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
   const entry = (day: number, hour: number, m: string): Entry => ({ at: at(day, hour), morning: dish(m), lunch: dish('l') });
 
-  it('a re-roll on the same day replaces that day, other days stay', () => {
-    const list = [entry(26, 12, 'yesterday')];
-    const first = addToday(list, entry(27, 9, 'first'));
-    const second = addToday(first, entry(27, 11, 'second'));
-    expect(second.map(e => e.morning.en)).toEqual(['second', 'yesterday']);
+  it('a new entry goes in by date, newest first, even when it is an older day', () => {
+    const list = [entry(27, 12, 'today'), entry(25, 12, 'older')];
+    expect(addEntry(list, entry(26, 12, 'middle')).map(e => e.morning.en)).toEqual(['today', 'middle', 'older']);
+  });
+
+  it('dateTaken finds a record on the same day, whatever the time', () => {
+    const list = [entry(27, 9, 'a')];
+    expect(dateTaken(list, at(27, 20))).toBe(true);
+    expect(dateTaken(list, at(26, 9))).toBe(false);
+    expect(dateTaken([], at(27, 9))).toBe(false);
+  });
+
+  it('a date value maps to an entry time: today keeps the time, another day is noon', () => {
+    const now = at(27, 9);
+    expect(dateValue(now)).toBe('2026-12-27');
+    expect(atOfDate('2026-12-27', now)).toBe(now);
+    expect(dateValue(atOfDate('2026-12-20', now))).toBe('2026-12-20');
+    expect(dateTaken([entry(20, 5, 'x')], atOfDate('2026-12-20', now))).toBe(true);
   });
 
   it('collapses old same-day duplicates to the newest, keeps old-shaped entries whole', () => {
@@ -49,7 +62,7 @@ describe('history, one record per day', () => {
     expect(old.morningDrink).toBeUndefined();
     expect(onePerDay([old])).toEqual([old]);
     const withDrinks: Entry = { ...entry(27, 9, 'new'), morningDrink: dish('Luckin latte'), lunchDrink: dish('Office americano') };
-    expect(addToday([old], withDrinks)[0]).toEqual(withDrinks);
+    expect(addEntry([old], withDrinks)[0]).toEqual(withDrinks);
   });
 });
 
@@ -168,9 +181,9 @@ describe('edit picker choices', () => {
 
 describe('edit picker search', () => {
   const d: Dish = { en: 'Malatang bowl', vi: 'x', detail: 'tofu, corn' };
-  it('matches name or detail, ignores case and spaces around, empty matches all', () => {
+  it('matches the name only, ignores case and spaces around, empty matches all', () => {
     expect(matchDish(d, ' MALA ')).toBe(true);
-    expect(matchDish(d, 'corn')).toBe(true);
+    expect(matchDish(d, 'corn')).toBe(false); // detail is not shown, so not searched
     expect(matchDish(d, '')).toBe(true);
     expect(matchDish(d, 'pizza')).toBe(false);
     expect(matchDish({ en: 'Pho', vi: 'x' }, 'pho')).toBe(true);

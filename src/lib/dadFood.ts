@@ -1,10 +1,10 @@
 // en and vi can hold the same text. `place` and `kcal` are only on history entries saved while the
 // page used scraped food data (since removed), so keep reading them: nothing the user saved may vanish.
-// `detail` (e.g. the toppings of a malatang bowl) is optional, so older entries without it still read fine.
+// `detail` (e.g. the toppings of a malatang bowl) is optional and no longer shown anywhere, but kept so saved entries stay intact.
 export type Dish = { en: string; vi: string; place?: string; kcal?: number; detail?: string };
 
-// small line under a dish name: the detail if there is one, then calories (place is not shown)
-export const dishSub = (d: Dish) => [d.detail, d.kcal ? `~${d.kcal} kcal` : ''].filter(Boolean).join(' · ');
+// small line under a dish name: the calories (place and detail are not shown)
+export const dishSub = (d: Dish) => (d.kcal ? `~${d.kcal} kcal` : '');
 
 // the drinks are optional: entries saved before drinks existed do not have them
 export type Entry = { at: string; morning: Dish; lunch: Dish; morningDrink?: Dish; lunchDrink?: Dish };
@@ -25,8 +25,25 @@ export function onePerDay(list: Entry[]): Entry[] {
   });
 }
 
-// a re-roll on the same day replaces that day's record
-export const addToday = (list: Entry[], entry: Entry) => onePerDay([entry, ...list]);
+// the date input works with YYYY-MM-DD (local time)
+const pad = (n: number) => String(n).padStart(2, '0');
+export const dateValue = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+// the `at` of a new entry for a chosen date: `now` (keeps the time) when it is today, else noon of that day
+export const atOfDate = (value: string, now: string) => {
+  if (dateValue(now) === value) return now;
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d, 12).toISOString();
+};
+
+// is there already a record on the day of `at`?
+export const dateTaken = (list: Entry[], at: string) => list.some(e => dayKey(e.at) === dayKey(at));
+
+// add a new entry, newest day first (it may be an older date)
+export const addEntry = (list: Entry[], entry: Entry) => [entry, ...list].sort((a, b) => b.at.localeCompare(a.at));
 
 // the diet rule: morning + lunch, food and drinks together, stay at or under this
 export const MAX_KCAL = 1000;
@@ -41,8 +58,8 @@ export const dayKcal = (e: Pick<Entry, 'morning' | 'lunch' | 'morningDrink' | 'l
 // may hold a dish that was removed later), so opening an edit never loses or changes what the user saved
 export const withCurrent = (list: Dish[], cur?: Dish) => (cur && !list.some(d => d.en === cur.en) ? [cur, ...list] : list);
 
-// search box of the edit picker: matches the name or the detail (e.g. toppings), ignoring case
-export const matchDish = (d: Dish, q: string) => `${d.en} ${d.detail ?? ''}`.toLowerCase().includes(q.trim().toLowerCase());
+// search box of the edit picker: matches the name, ignoring case
+export const matchDish = (d: Dish, q: string) => d.en.toLowerCase().includes(q.trim().toLowerCase());
 
 export type Day = { morning: Dish; morningDrink: Dish; lunch: Dish; lunchDrink: Dish };
 type Pools = { morning: Dish[]; morningDrink: Dish[]; lunch: Dish[]; lunchDrink: Dish[] };
