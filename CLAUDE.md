@@ -1,5 +1,9 @@
 # Project instructions
 
+## Branch
+
+Always work on the `main` branch, in the main folder. Do not create a git worktree or a feature branch, even though the global rules say to use a worktree. This overrides them.
+
 ## Icons
 
 Never use emoji (e.g. 🎉) for icons in UI copy or anywhere else. Always use an SVG icon instead (e.g. from `lucide-react`, already used throughout the app).
