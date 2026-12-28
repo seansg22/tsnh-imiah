@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coffee, Dices, Sparkles, Sunrise, Sun, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Sparkles, Sunrise, Sun, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import type { UiKey } from '../../i18n/ui';
 import { cardShadow } from '../../components/shared/cardStyle';
@@ -174,8 +174,8 @@ function Slot({ label, Icon, food, drink, foodMs, drinkMs, foodRow, onDone }: { 
 function DrinkLine({ d }: { d: Dish }) {
   const { lang } = useLang();
   return (
-    <div className="flex items-center gap-2 text-xs font-medium text-textMuted ml-[23px] mt-0.5">
-      <Coffee size={13} strokeWidth={2.2} className="shrink-0" />
+    <div className="flex items-start gap-2 text-xs font-medium text-textMuted ml-[23px] mt-0.5">
+      <Coffee size={13} strokeWidth={2.2} className="shrink-0 mt-[2px]" />
       <span>
         {d[lang]}
         {dishSub(d) && ` · ${dishSub(d)}`}
@@ -204,16 +204,18 @@ export function NewScreen() {
   const [morningDrink, setMorningDrink] = useState<Spin | null>(null);
   const [lunchDrink, setLunchDrink] = useState<Spin | null>(null);
   const [rolling, setRolling] = useState(false);
+  const [applied, setApplied] = useState(false); // this roll is already in history
   const [history, setHistory] = useState<Entry[]>(loadHistory);
 
   useEffect(() => {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
   }, [history]);
 
-  // changes only when a new roll starts (the reels remount then), so the lunch reel timer is not reset
-  const done = useCallback(() => {
-    setRolling(false);
-    if (!morning || !lunch || !morningDrink || !lunchDrink) return;
+  const done = useCallback(() => setRolling(false), []);
+
+  // the Apply button: only now the roll goes to history
+  function apply() {
+    if (rolling || applied || !morning || !lunch || !morningDrink || !lunchDrink) return;
     const entry: Entry = {
       at: new Date().toISOString(),
       morning: morning.strip[FILLER],
@@ -222,7 +224,8 @@ export function NewScreen() {
       lunchDrink: lunchDrink.strip[FILLER],
     };
     setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
-  }, [morning, lunch, morningDrink, lunchDrink]);
+    setApplied(true);
+  }
 
   function roll() {
     if (rolling) return;
@@ -233,6 +236,7 @@ export function NewScreen() {
     setLunch(makeSpin(next, LUNCH, r.lunch));
     setMorningDrink(makeSpin(next, MORNING_DRINKS, r.morningDrink));
     setLunchDrink(makeSpin(next, LUNCH_DRINKS, r.lunchDrink));
+    setApplied(false);
     setRolling(true);
   }
 
@@ -256,25 +260,36 @@ export function NewScreen() {
         <Slot label="eat.morning" Icon={Sunrise} food={morning} drink={morningDrink} foodMs={2400} drinkMs={2900} />
         <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
         <Slot label="eat.lunch" Icon={Sun} food={lunch} drink={lunchDrink} foodMs={3400} drinkMs={3900} foodRow={ROW_DETAIL} onDone={done} />
-        {!rolling && morning && lunch && morningDrink && lunchDrink && (
-          <div className="fade-in text-center text-sm font-extrabold text-peachDark">
-            {t('eat.totalDay', {
-              kcal: dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] }),
-              max: MAX_KCAL,
-            })}
-          </div>
-        )}
+        {/* always shown, so the card height never jumps; '-' until a roll has landed */}
+        <div className="text-center text-sm font-extrabold text-peachDark">
+          {t('eat.totalDay', {
+            kcal: !rolling && morning && lunch && morningDrink && lunchDrink
+              ? dayKcal({ morning: morning.strip[FILLER], lunch: lunch.strip[FILLER], morningDrink: morningDrink.strip[FILLER], lunchDrink: lunchDrink.strip[FILLER] })
+              : '-',
+            max: MAX_KCAL,
+          })}
+        </div>
       </div>
 
-      <button
-        onClick={roll}
-        disabled={rolling}
-        className="relative overflow-hidden mt-3 w-full h-12 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
-      >
-        {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
-        <Dices size={22} strokeWidth={2.2} className={`relative ${rolling ? 'animate-spin' : ''}`} />
-        <span className="relative">{rolling ? t('eat.rolling') : morning ? t('eat.again') : t('eat.go')}</span>
-      </button>
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={roll}
+          disabled={rolling}
+          className="relative overflow-hidden flex-1 h-12 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
+        >
+          {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
+          <Dices size={22} strokeWidth={2.2} className={`relative ${rolling ? 'animate-spin' : ''}`} />
+          <span className="relative">{rolling ? t('eat.rolling') : morning ? t('eat.again') : t('eat.go')}</span>
+        </button>
+        <button
+          onClick={apply}
+          disabled={rolling || applied || !morning}
+          className="h-12 px-5 rounded-full bg-white border-2 border-peachDark text-peachDark font-extrabold text-base flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"
+        >
+          <Check size={20} strokeWidth={2.6} />
+          {applied ? t('eat.applied') : t('eat.apply')}
+        </button>
+      </div>
 
       {history.length > 0 && (
         <div className="mt-7">
@@ -295,16 +310,16 @@ export function NewScreen() {
                     <Trash2 size={16} strokeWidth={2} />
                   </button>
                 </div>
-                <div className="flex items-center gap-2 text-sm font-bold text-app-text">
-                  <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0" />
+                <div className="flex items-start gap-2 text-sm font-bold text-app-text">
+                  <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
                   <span>
                     {e.morning[lang]}
                     {dishSub(e.morning) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.morning)}</span>}
                   </span>
                 </div>
                 {e.morningDrink && <DrinkLine d={e.morningDrink} />}
-                <div className="flex items-center gap-2 text-sm font-bold text-app-text mt-1">
-                  <Sun size={15} strokeWidth={2.2} className="text-peachDark shrink-0" />
+                <div className="flex items-start gap-2 text-sm font-bold text-app-text mt-1">
+                  <Sun size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
                   <span>
                     {e.lunch[lang]}
                     {dishSub(e.lunch) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.lunch)}</span>}
