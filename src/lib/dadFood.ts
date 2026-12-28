@@ -40,10 +40,10 @@ export const atOfDate = (value: string, now: string) => {
 };
 
 // is there already a record on the day of `at`?
-export const dateTaken = (list: Entry[], at: string) => list.some(e => dayKey(e.at) === dayKey(at));
+export const dateTaken = (list: { at: string }[], at: string) => list.some(e => dayKey(e.at) === dayKey(at));
 
 // add a new entry, newest day first (it may be an older date)
-export const addEntry = (list: Entry[], entry: Entry) => [entry, ...list].sort((a, b) => b.at.localeCompare(a.at));
+export const addEntry = <T extends { at: string }>(list: T[], entry: T) => [entry, ...list].sort((a, b) => b.at.localeCompare(a.at));
 
 // the diet rule: morning + lunch, food and drinks together, stay at or under this
 export const MAX_KCAL = 1000;

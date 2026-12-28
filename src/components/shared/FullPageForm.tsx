@@ -25,7 +25,7 @@ export function FullPageForm({ title, onClose, footer, children }: Props) {
       {/* body first: it scrolls under the header and the footer, which float above it */}
       <div onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)} className="flex-1 overflow-y-auto px-4 pt-[4.25rem] pb-28 space-y-4">{children}</div>
       {/* same look as a page title; the content scrolling under it is blurred evenly, up to the border */}
-      <div className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b px-4 pt-3 pb-2 transition-[border-color,box-shadow] duration-200 ${scrolled ? 'border-peach/40 shadow-[0_10px_30px_rgba(155,123,110,0.35)]' : 'border-transparent'}`}>
+      <div className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b px-4 pt-3 pb-2 transition-[border-color,box-shadow] duration-200 ${scrolled ? 'border-peach/40 shadow-[0_10px_30px_rgb(var(--c-shadow)/0.35)]' : 'border-transparent'}`}>
         <div className="absolute inset-0 pointer-events-none backdrop-blur-[24px]" />
         <h1 className="relative text-2xl font-extrabold text-app-text">{title}</h1>
         <button onClick={onClose} className="relative p-1.5 text-textMuted">
@@ -41,7 +41,7 @@ export function FullPageForm({ title, onClose, footer, children }: Props) {
             maskImage: 'linear-gradient(to bottom, transparent, black 45%)',
           }}
         />
-        <div className="relative space-y-2 [&_button]:rounded-full [&_button]:shadow-[0_8px_20px_rgba(232,135,90,0.4)]">{footer}</div>
+        <div className="relative space-y-2 [&_button]:rounded-full [&_button]:shadow-[0_8px_20px_rgb(var(--c-peachDark)/0.4)]">{footer}</div>
       </div>
     </div>,
     document.body,

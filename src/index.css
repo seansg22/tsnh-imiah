@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* palette as r g b, used by tailwind.config.js. The Dad sub app swaps it for a dark gym look (AppShell sets data-theme). */
+/* palette as r g b, used by tailwind.config.js. The Dad sub app swaps it for a dark gym look (AppShell sets data-theme on <html>). */
 :root {
   --c-cream: 255 248 242;
   --c-peach: 255 171 118;
