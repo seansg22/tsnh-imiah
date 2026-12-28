@@ -13,8 +13,8 @@ import { LUNCH_DRINKS, MORNING_DRINKS } from '../../data/dadDrinks';
 // lunch list: src/data/dadLunch.ts, drinks: src/data/dadDrinks.ts (a separate roll from the food)
 // The least height of a reel row. A reel grows to fit its tallest item once it spins, because on a small
 // screen a long name wraps to two lines (measured in Reel).
-const ROW = 60; // a name and its calories (morning food, drinks)
-const ROW_DETAIL = 84; // the lunch reel: name, toppings line and calories
+const ROW = 44; // a name and its calories (morning food, drinks)
+const ROW_DETAIL = 66; // the lunch reel: name, toppings line and calories
 const FILLER = 22; // rows that fly by before the result
 const rand = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -99,7 +99,7 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
                 return (
                   <div
                     key={i}
-                    className="flex flex-col items-center justify-center px-9 py-1.5 text-center leading-tight"
+                    className="flex flex-col items-center justify-center px-8 py-1 text-center leading-tight"
                     style={{ minHeight: rowH }}
                   >
                     {/* the result row has its larger size from the start, so the measured height is the final one */}
@@ -121,7 +121,7 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
           </div>
         ) : (
           <div
-            className="absolute inset-x-0 flex items-center justify-center text-3xl font-extrabold text-peachDark/50 animate-pulse"
+            className="absolute inset-x-0 flex items-center justify-center text-2xl font-extrabold text-peachDark/50 animate-pulse"
             style={{ top: 0, height: row }}
           >
             ?
@@ -151,19 +151,19 @@ function Slot({ label, Icon, food, drink, foodMs, drinkMs, foodRow, onDone }: { 
   const { t } = useLang();
   return (
     <div>
-      <div className="flex items-center gap-2 mb-2">
-        <span className="w-7 h-7 rounded-full bg-peachLight/70 flex items-center justify-center">
-          <Icon size={16} strokeWidth={2.2} className="text-peachDark" />
+      <div className="flex items-center gap-2 mb-1">
+        <span className="w-6 h-6 rounded-full bg-peachLight/70 flex items-center justify-center">
+          <Icon size={14} strokeWidth={2.2} className="text-peachDark" />
         </span>
-        <span className="text-base font-extrabold text-app-text">{t(label)}</span>
+        <span className="text-sm font-extrabold text-app-text">{t(label)}</span>
       </div>
       <Reel key={food?.id ?? 0} spin={food} ms={foodMs} row={foodRow} />
       {/* the drink is its own roll, separate from the food */}
-      <div className="flex items-center gap-2 mt-3 mb-2">
-        <span className="w-7 h-7 rounded-full bg-peachLight/70 flex items-center justify-center">
-          <Coffee size={16} strokeWidth={2.2} className="text-peachDark" />
+      <div className="flex items-center gap-2 mt-2 mb-1">
+        <span className="w-6 h-6 rounded-full bg-peachLight/70 flex items-center justify-center">
+          <Coffee size={14} strokeWidth={2.2} className="text-peachDark" />
         </span>
-        <span className="text-sm font-extrabold text-app-text">{t('eat.drink')}</span>
+        <span className="text-xs font-extrabold text-app-text">{t('eat.drink')}</span>
       </div>
       <Reel key={`d${drink?.id ?? 0}`} spin={drink} ms={drinkMs} onDone={onDone} />
     </div>
@@ -237,19 +237,19 @@ export function NewScreen() {
   }
 
   return (
-    <div className="fade-in px-4 pt-6 pb-32">
+    <div className="fade-in px-4 pt-4 pb-32">
       <div className="flex items-center gap-3">
-        <span className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-peachLight to-[#FFD2B0] flex items-center justify-center shadow-[0_6px_14px_rgba(232,135,90,0.3)]">
-          <Dices size={26} strokeWidth={2.2} className="text-peachDark" />
+        <span className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-peachLight to-[#FFD2B0] flex items-center justify-center shadow-[0_6px_14px_rgba(232,135,90,0.3)]">
+          <Dices size={22} strokeWidth={2.2} className="text-peachDark" />
         </span>
         <div>
-          <h1 className="text-2xl font-extrabold text-app-text leading-tight">{t('nav.new')}</h1>
-          <p className="text-sm text-textMuted mt-0.5">{t('eat.subtitle')}</p>
+          <h1 className="text-xl font-extrabold text-app-text leading-tight">{t('nav.new')}</h1>
+          <p className="text-xs text-textMuted">{t('eat.subtitle')}</p>
         </div>
       </div>
 
       <div
-        className={`relative mt-5 bg-white rounded-3xl p-4 flex flex-col gap-4 transition-shadow duration-500 ${cardShadow} ${
+        className={`relative mt-3 bg-white rounded-3xl p-3 flex flex-col gap-3 transition-shadow duration-500 ${cardShadow} ${
           rolling ? 'ring-2 ring-peachDark/50 shadow-[0_0_40px_rgba(232,135,90,0.55)]' : ''
         }`}
       >
@@ -269,7 +269,7 @@ export function NewScreen() {
       <button
         onClick={roll}
         disabled={rolling}
-        className="relative overflow-hidden mt-5 w-full h-14 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
+        className="relative overflow-hidden mt-3 w-full h-12 rounded-full bg-gradient-to-b from-[#F29A70] to-peachDark text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(232,135,90,0.5)] active:scale-95 transition-transform disabled:active:scale-100"
       >
         {rolling && <span className="dad-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />}
         <Dices size={22} strokeWidth={2.2} className={`relative ${rolling ? 'animate-spin' : ''}`} />
