@@ -34,7 +34,6 @@ function makeSpin(id: number, list: Dish[], result: Dish): Spin {
 }
 
 function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; onDone?: () => void; row?: number }) {
-  const { lang } = useLang();
   const [go, setGo] = useState(false);
   const [moving, setMoving] = useState(!!spin);
   const [rowH, setRowH] = useState(row); // the real row height: the tallest item, never under `row`
@@ -110,7 +109,7 @@ function Reel({ spin, ms, onDone, row = ROW }: { spin: Spin | null; ms: number; 
                           : 'text-sm font-bold text-app-text'
                       }
                     >
-                      {d[lang]}
+                      {d.en}
                     </span>
                     {d.detail && <span className="text-xs text-textMuted leading-snug">{d.detail}</span>}
                     {d.kcal ? <span className="text-xs font-semibold text-textMuted">~{d.kcal} kcal</span> : null}
@@ -170,14 +169,14 @@ function Slot({ label, Icon, food, drink, foodMs, drinkMs, foodRow, onDone }: { 
   );
 }
 
+// dish names are English only on this page (the labels around them still follow the language)
 // a drink under a history meal, only when the entry has one (old entries do not)
 function DrinkLine({ d }: { d: Dish }) {
-  const { lang } = useLang();
   return (
     <div className="flex items-start gap-2 text-xs font-medium text-textMuted ml-[23px] mt-0.5">
       <Coffee size={13} strokeWidth={2.2} className="shrink-0 mt-[2px]" />
       <span>
-        {d[lang]}
+        {d.en}
         {dishSub(d) && ` · ${dishSub(d)}`}
       </span>
     </div>
@@ -339,7 +338,7 @@ export function DietScreen() {
                 <div className="flex items-start gap-2 text-sm font-bold text-app-text">
                   <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
                   <span>
-                    {e.morning[lang]}
+                    {e.morning.en}
                     {dishSub(e.morning) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.morning)}</span>}
                   </span>
                 </div>
@@ -347,7 +346,7 @@ export function DietScreen() {
                 <div className="flex items-start gap-2 text-sm font-bold text-app-text mt-1">
                   <Sun size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
                   <span>
-                    {e.lunch[lang]}
+                    {e.lunch.en}
                     {dishSub(e.lunch) && <span className="text-xs font-medium text-textMuted"> · {dishSub(e.lunch)}</span>}
                   </span>
                 </div>
