@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Plus, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Coffee, Dices, Pencil, Plus, Search, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import type { UiKey } from '../../i18n/ui';
 import { cardShadow, pageBg } from '../../components/shared/cardStyle';
 
-import { addToday, dayKcal, dishSub, MAX_KCAL, onePerDay, rollDay, type Dish, type Entry } from '../../lib/dadFood';
+import { addToday, dayKcal, dishSub, MAX_KCAL, onePerDay, matchDish, rollDay, withCurrent, type Dish, type Entry } from '../../lib/dadFood';
 import { LUNCH } from '../../data/dadLunch';
 import { MORNING } from '../../data/dadMorning';
 import { LUNCH_DRINKS, MORNING_DRINKS } from '../../data/dadDrinks';
@@ -293,9 +293,148 @@ function RollModal({ onApply, onClose }: { onApply: (e: Entry) => void; onClose:
   );
 }
 
+type Field = 'morning' | 'morningDrink' | 'lunch' | 'lunchDrink';
+
+// full page list with a search box (there are too many dishes for a select). Tap a dish to pick it.
+function DishPicker({ title, options, current, optional, onPick, onClose }: { title: string; options: Dish[]; current?: Dish; optional?: boolean; onPick: (d?: Dish) => void; onClose: () => void }) {
+  const { t } = useLang();
+  const [q, setQ] = useState('');
+  const shown = options.filter(d => matchDish(d, q));
+  const row = 'w-full text-left rounded-2xl px-3 py-2 text-sm font-bold active:scale-[0.99] transition';
+
+  return (
+    <div className={`absolute inset-0 z-10 flex flex-col ${pageBg} fade-in`}>
+      <div className="px-4 pb-2" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
+        <div className="flex items-start justify-between">
+          <h1 className="text-2xl font-extrabold text-app-text">{title}</h1>
+          <button onClick={onClose} aria-label={t('eat.close')} className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition">
+            <X size={22} strokeWidth={2.4} />
+          </button>
+        </div>
+        <div className="relative mt-3">
+          <Search size={16} strokeWidth={2.4} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
+          <input
+            autoFocus
+            value={q}
+            onChange={ev => setQ(ev.target.value)}
+            placeholder={t('eat.search')}
+            className="w-full h-10 rounded-full border-2 border-peachLight bg-surface text-app-text text-sm font-bold pl-9 pr-3"
+          />
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto px-4 pb-4 flex flex-col gap-1.5" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        {optional && !q.trim() && (
+          <button onClick={() => onPick(undefined)} className={`${row} ${current ? 'bg-surface text-app-text' : 'bg-peachLight/70 text-peachDark'}`}>{t('eat.none')}</button>
+        )}
+        {shown.map(d => (
+          <button key={d.en} onClick={() => onPick(d)} className={`${row} ${d.en === current?.en ? 'bg-peachLight/70 text-peachDark' : 'bg-surface text-app-text'}`}>
+            {d.en}
+            {dishSub(d) && <span className="block text-xs font-medium text-textMuted">{dishSub(d)}</span>}
+          </button>
+        ))}
+        {shown.length === 0 && <p className="text-center text-sm text-textMuted mt-4">{t('eat.noMatch')}</p>}
+      </div>
+    </div>
+  );
+}
+
+// full page modal: change the dishes of one history entry. Save is always clickable, over MAX_KCAL it shows an error instead.
+function EditModal({ entry, onSave, onClose }: { entry: Entry; onSave: (e: Entry) => void; onClose: () => void }) {
+  const { t } = useLang();
+  const [draft, setDraft] = useState(entry);
+  const [error, setError] = useState(false);
+  const [picking, setPicking] = useState<{ field: Field; label: string; list: Dish[]; optional?: boolean } | null>(null);
+  const total = dayKcal(draft);
+
+  function save() {
+    if (total > MAX_KCAL) return setError(true);
+    onSave(draft);
+  }
+
+  // a render function, not a component: a component declared here would remount on every change
+  function pick({ label, Icon, field, list, optional }: { label: string; Icon: React.ElementType; field: Field; list: Dish[]; optional?: boolean }) {
+    return (
+      <div>
+        <span className="flex items-center gap-2 mb-1 text-sm font-extrabold text-app-text">
+          <Icon size={15} strokeWidth={2.2} className="text-peachDark" />
+          {label}
+        </span>
+        <button
+          onClick={() => setPicking({ field, label, list, optional })}
+          className="w-full flex items-center justify-between gap-2 rounded-2xl border-2 border-peachLight bg-surface text-app-text text-sm font-bold px-3 py-2 text-left active:scale-[0.99] transition"
+        >
+          <span>
+            {draft[field]?.en ?? t('eat.none')}
+            {draft[field]?.kcal ? <span className="text-xs font-semibold text-textMuted"> ~{draft[field]?.kcal} kcal</span> : null}
+          </span>
+          <ChevronRight size={16} strokeWidth={2.6} className="text-peachDark shrink-0" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`fixed top-0 inset-x-0 mx-auto z-[100] flex flex-col ${pageBg} w-full max-w-[430px] fade-in`}
+      style={{ height: '100dvh' }}
+    >
+      <div className="flex-1 overflow-y-auto px-4 pb-4" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
+        <div className="flex items-start justify-between">
+          <h1 className="text-2xl font-extrabold text-app-text">{t('eat.editTitle')}</h1>
+          <button
+            onClick={onClose}
+            aria-label={t('eat.close')}
+            className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+          >
+            <X size={22} strokeWidth={2.4} />
+          </button>
+        </div>
+
+        <div className={`mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 ${cardShadow}`}>
+          {pick({ label: t('eat.morning'), Icon: Sunrise, field: 'morning', list: MORNING })}
+          {pick({ label: t('eat.drink'), Icon: Coffee, field: 'morningDrink', list: MORNING_DRINKS, optional: true })}
+          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
+          {pick({ label: t('eat.lunch'), Icon: Sun, field: 'lunch', list: LUNCH })}
+          {pick({ label: t('eat.drink'), Icon: Coffee, field: 'lunchDrink', list: LUNCH_DRINKS, optional: true })}
+          <div className={`text-center text-sm font-extrabold ${total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
+            {t('eat.totalDay', { kcal: total, max: MAX_KCAL })}
+          </div>
+          {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t('eat.tooMuch', { max: MAX_KCAL })}</p>}
+        </div>
+      </div>
+
+      <div className="flex px-4 pt-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <button
+          onClick={save}
+          className="flex-1 h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_rgb(var(--c-peachDark)/0.4)] active:scale-95 transition-transform"
+        >
+          <Check size={16} strokeWidth={2.6} />
+          {t('eat.save')}
+        </button>
+      </div>
+
+      {picking && (
+        <DishPicker
+          title={picking.label}
+          options={withCurrent(picking.list, draft[picking.field])}
+          current={draft[picking.field]}
+          optional={picking.optional}
+          onClose={() => setPicking(null)}
+          onPick={dish => {
+            setError(false);
+            setDraft(d => ({ ...d, [picking.field]: dish }));
+            setPicking(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 export function DietScreen() {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Entry | null>(null);
   const [history, setHistory] = useState<Entry[]>(loadHistory);
 
   useEffect(() => {
@@ -327,13 +466,22 @@ export function DietScreen() {
                     {new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                     {dayKcal(e) > 0 && <span className="font-extrabold text-peachDark"> · {t('eat.total', { kcal: dayKcal(e) })}</span>}
                   </span>
-                  <button
-                    onClick={() => setHistory(h => h.filter(x => x.at !== e.at))}
-                    aria-label={t('eat.delete')}
-                    className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
-                  >
-                    <Trash2 size={16} strokeWidth={2} />
-                  </button>
+                  <span className="flex items-center gap-3">
+                    <button
+                      onClick={() => setEditing(e)}
+                      aria-label={t('eat.edit')}
+                      className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+                    >
+                      <Pencil size={16} strokeWidth={2} />
+                    </button>
+                    <button
+                      onClick={() => setHistory(h => h.filter(x => x.at !== e.at))}
+                      aria-label={t('eat.delete')}
+                      className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
+                    >
+                      <Trash2 size={16} strokeWidth={2} />
+                    </button>
+                  </span>
                 </div>
                 <div className="flex items-start gap-2 text-sm font-bold text-app-text">
                   <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
@@ -364,6 +512,16 @@ export function DietScreen() {
           onApply={entry => {
             setHistory(h => addToday(h, entry).slice(0, HISTORY_MAX));
             setOpen(false);
+          }}
+        />
+      )}
+      {editing && (
+        <EditModal
+          entry={editing}
+          onClose={() => setEditing(null)}
+          onSave={entry => {
+            setHistory(h => h.map(x => (x.at === entry.at ? entry : x)));
+            setEditing(null);
           }}
         />
       )}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LUNCH } from '../data/dadLunch';
 import { LUNCH_DRINKS, MORNING_DRINKS } from '../data/dadDrinks';
 import { MORNING } from '../data/dadMorning';
-import { addToday, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, onePerDay, rollDay, type Dish, type Entry } from './dadFood';
+import { addToday, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, matchDish, onePerDay, rollDay, withCurrent, type Dish, type Entry } from './dadFood';
 
 describe('old saved history entries', () => {
   it('an entry saved before places existed is still a valid Dish', () => {
@@ -145,5 +145,34 @@ describe('the 1000 kcal rule', () => {
       expect((r.morning.kcal ?? 0) + (r.morningDrink.kcal ?? 0)).toBeLessThanOrEqual(MORNING_MAX_KCAL);
       expect(r.lunch.kcal ?? 0).toBeGreaterThanOrEqual(MIN_LUNCH_KCAL);
     }
+  });
+});
+
+describe('edit picker choices', () => {
+  const a: Dish = { en: 'A', vi: 'A', kcal: 100 };
+  const old: Dish = { en: 'Removed dish', vi: 'x', place: 'Somewhere', kcal: 900 };
+
+  it('keeps a saved dish that is no longer in the list, so an edit round trip loses nothing', () => {
+    const entry: Entry = { at: '2026-12-01T05:00:00.000Z', morning: old, lunch: a };
+    expect(withCurrent([a], entry.morning)).toEqual([old, a]);
+    expect(withCurrent([a], entry.lunch)).toEqual([a]);
+    expect(withCurrent([a], entry.morningDrink)).toEqual([a]); // an old entry with no drink
+  });
+
+  it('the 1000 kcal rule that blocks Save counts food and drinks', () => {
+    const big: Dish = { en: 'Big', vi: 'Big', kcal: 600 };
+    expect(dayKcal({ morning: big, lunch: big, lunchDrink: a })).toBeGreaterThan(MAX_KCAL);
+    expect(dayKcal({ morning: a, lunch: big })).toBeLessThanOrEqual(MAX_KCAL);
+  });
+});
+
+describe('edit picker search', () => {
+  const d: Dish = { en: 'Malatang bowl', vi: 'x', detail: 'tofu, corn' };
+  it('matches name or detail, ignores case and spaces around, empty matches all', () => {
+    expect(matchDish(d, ' MALA ')).toBe(true);
+    expect(matchDish(d, 'corn')).toBe(true);
+    expect(matchDish(d, '')).toBe(true);
+    expect(matchDish(d, 'pizza')).toBe(false);
+    expect(matchDish({ en: 'Pho', vi: 'x' }, 'pho')).toBe(true);
   });
 });

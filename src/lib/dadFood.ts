@@ -37,6 +37,13 @@ const kcalOf = (d?: Dish) => d?.kcal ?? 0;
 export const dayKcal = (e: Pick<Entry, 'morning' | 'lunch' | 'morningDrink' | 'lunchDrink'>) =>
   kcalOf(e.morning) + kcalOf(e.lunch) + kcalOf(e.morningDrink) + kcalOf(e.lunchDrink);
 
+// the choices for an edit picker: the list, plus the saved dish when it is not in the list (an old entry
+// may hold a dish that was removed later), so opening an edit never loses or changes what the user saved
+export const withCurrent = (list: Dish[], cur?: Dish) => (cur && !list.some(d => d.en === cur.en) ? [cur, ...list] : list);
+
+// search box of the edit picker: matches the name or the detail (e.g. toppings), ignoring case
+export const matchDish = (d: Dish, q: string) => `${d.en} ${d.detail ?? ''}`.toLowerCase().includes(q.trim().toLowerCase());
+
 export type Day = { morning: Dish; morningDrink: Dish; lunch: Dish; lunchDrink: Dish };
 type Pools = { morning: Dish[]; morningDrink: Dish[]; lunch: Dish[]; lunchDrink: Dish[] };
 
