@@ -155,7 +155,7 @@ function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, on
                 return (
                   <li key={`${l.name}-${l.date}-${l.sold}-${l.bankId}-${l.currency}`} className="flex items-center gap-2 py-2 last:pb-0">
                     {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
-                    {CategoryIcon && <span className="flex w-7 shrink-0 justify-center text-peachDark"><CategoryIcon size={16} /></span>}
+                    {CategoryIcon && <CategoryIcon size={16} className="shrink-0 text-peachDark" />}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="min-w-0 break-words text-xs font-bold text-app-text">{spent ? t(`expense.cat_${l.name as Category}`) : l.name}</span>
