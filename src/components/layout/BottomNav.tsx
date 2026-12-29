@@ -1,4 +1,4 @@
-import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet, Landmark, MessageCircle, Gift } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -8,14 +8,15 @@ import { isOverdue } from '../../lib/milestones';
 import { useBabyAge } from '../../hooks/useBabyAge';
 import { isDadPage } from '../../lib/dadPage';
 import { isMomPage } from '../../lib/momPage';
+import { ManIcon, WomanIcon } from './PersonIcons';
 import type { Page } from '../../types';
 
 const homeOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'today',    icon: Home,         label: 'nav.today'    },
   { page: 'insights', icon: Sparkles,     label: 'nav.insights' },
   { page: 'food',     icon: Utensils,     label: 'nav.food'     },
-  { page: 'mom',      icon: Heart,        label: 'nav.mom'      },
-  { page: 'new',      icon: Dices,        label: 'nav.new'      },
+  { page: 'mom',      icon: WomanIcon,        label: 'nav.mom'      },
+  { page: 'new',      icon: ManIcon,        label: 'nav.new'      },
 ];
 
 const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
@@ -26,22 +27,26 @@ const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] =
   { page: 'wonderweek',  icon: CalendarDays, label: 'nav.wonderWeek' },
 ];
 
-// the Dad pages turn the bar into its own app; IMIAH goes back to the main app
-const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
-  { page: 'new',      icon: LayoutDashboard, label: 'nav.dadOverall'  },
-  { page: 'diet', icon: Apple,           label: 'nav.dadDiet' },
-  { page: 'workout',  icon: Dumbbell,        label: 'nav.dadWorkout'  },
-  { page: 'today',    icon: Home,            label: 'nav.imiah'       },
+// the Apps tab of the Dad and Mom bars: a menu to switch app
+const appOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
+  { page: 'today', icon: Baby,      label: 'nav.imiah' },
+  { page: 'mom',   icon: WomanIcon, label: 'nav.mom'   },
+  { page: 'new',   icon: ManIcon,   label: 'nav.new'   },
 ];
 
-// Mom bar: Overall, the Wallet dropdown, then these two
-const momOverall: (typeof dadTabs)[number] = { page: 'mom', icon: LayoutDashboard, label: 'nav.dadOverall' };
-const momEndTabs: typeof dadTabs = [
-  { page: 'momai', icon: MessageCircle, label: 'nav.momAi' },
-  { page: 'today', icon: Home,          label: 'nav.imiah' },
+// the Dad pages turn the bar into its own app
+const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
+  { page: 'new',      icon: ChartPie, label: 'nav.dadOverall'  },
+  { page: 'diet', icon: Apple,           label: 'nav.dadDiet' },
+  { page: 'workout',  icon: Dumbbell,        label: 'nav.dadWorkout'  },
+];
+
+// Mom bar: the app menu, Overall, Expense, the Wallet dropdown
+const momTabs: typeof dadTabs = [
+  { page: 'mom',     icon: ChartPie, label: 'nav.dadOverall' },
+  { page: 'expense', icon: Receipt,         label: 'nav.momExpense' },
 ];
 const walletOptions: typeof dadTabs = [
-  { page: 'expense', icon: Receipt,    label: 'nav.momExpense' },
   { page: 'bank', icon: Landmark,  label: 'nav.momBank' },
   { page: 'stock',   icon: TrendingUp, label: 'nav.momStock'   },
   { page: 'rsu',     icon: Gift,       label: 'nav.momRsu'     },
@@ -56,9 +61,8 @@ export function BottomNav() {
   const { state, dispatch } = useApp();
   const { t } = useLang();
   const [showProgress, setShowProgress] = useState(false);
-  const [showHome, setShowHome] = useState(false);
+  const [openMenu, setOpenMenu] = useState(''); // the label of the open dropdown
   const menuRef = useRef<HTMLDivElement>(null);
-  const homeMenuRef = useRef<HTMLDivElement>(null);
 
   const isProgressActive = state.currentPage === 'milestones' || state.currentPage === 'growth' || state.currentPage === 'fooddiary' || state.currentPage === 'sleep' || state.currentPage === 'babyprofile' || state.currentPage === 'wonderweek';
   const isDad = isDadPage(state.currentPage);
@@ -81,19 +85,17 @@ export function BottomNav() {
   }, [showProgress]);
 
   useEffect(() => {
-    if (!showHome) return;
+    if (!openMenu) return;
     function handleClickOutside(e: MouseEvent) {
-      if (homeMenuRef.current && !homeMenuRef.current.contains(e.target as Node)) {
-        setShowHome(false);
-      }
+      if (!(e.target as Element).closest(`[data-menu="${openMenu}"]`)) setOpenMenu('');
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showHome]);
+  }, [openMenu]);
 
   function navigate(page: Page) {
     setShowProgress(false);
-    setShowHome(false);
+    setOpenMenu('');
     dispatch({ type: 'SET_PAGE', payload: page });
   }
 
@@ -109,13 +111,13 @@ export function BottomNav() {
   // Mom tabs: the active one is a solid pill
   const momTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(false));
 
-  // only one of Explore / Wallet is on screen at a time, so they share the open state
-  const dropdown = (options: typeof dadTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab) => (
-    <div ref={homeMenuRef} className="relative h-full">
-      {showHome && (
-        <div className="popup-appear absolute bottom-full mb-4 left-0 flex flex-col items-center gap-1 bg-surface border border-peachLight rounded-2xl shadow-lg py-2 px-1 min-w-[140px]">
+  const dropdown = (options: typeof dadTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab, side = 'left-0') => (
+    <div data-menu={tabLabel} className="relative h-full">
+      {openMenu === tabLabel && (
+        <div className={`popup-appear absolute bottom-full mb-4 ${side} flex flex-col items-center gap-1 bg-surface border border-peachLight rounded-2xl shadow-lg py-2 px-1 min-w-[140px]`}>
           {options.map(({ page, icon: Icon, label }) => {
-            const isActive = state.currentPage === page;
+            // in the app menu, any page of an app marks that app
+            const isActive = state.currentPage === page || (options === appOptions && ((page === 'mom' && isMom) || (page === 'new' && isDad)));
             return (
               <button
                 key={page}
@@ -131,7 +133,7 @@ export function BottomNav() {
           })}
         </div>
       )}
-      <button onClick={() => setShowHome(v => !v)} className={cls(active)}>
+      <button aria-expanded={openMenu === tabLabel} onClick={() => setOpenMenu(v => (v === tabLabel ? '' : tabLabel))} className={cls(active)}>
         <TabIcon size={20} strokeWidth={active ? 2.5 : 1.8} />
         <span>{t(tabLabel)}</span>
       </button>
@@ -165,10 +167,13 @@ export function BottomNav() {
       <div className="relative">
         {/* Nav bar */}
         <div className="relative bg-cream border border-peachLight rounded-full shadow-[0_12px_32px_rgb(var(--c-navShadow)/0.32)] grid grid-cols-4 h-14 p-1.5">
-          {isDad ? dadTabs.map(item => tabButton(item)) : isMom ? <>
-            {tabButton(momOverall, momTab)}
-            {dropdown(walletOptions, Wallet, 'nav.momWallet', walletOptions.some(o => o.page === state.currentPage), momTab)}
-            {momEndTabs.map(item => tabButton(item, momTab))}
+          {isDad ? <>
+            {dropdown(appOptions, LayoutGrid, 'nav.apps', false)}
+            {dadTabs.map(item => tabButton(item))}
+          </> : isMom ? <>
+            {dropdown(appOptions, LayoutGrid, 'nav.apps', false, momTab)}
+            {momTabs.map(item => tabButton(item, momTab))}
+            {dropdown(walletOptions, Wallet, 'nav.momWallet', walletOptions.some(o => o.page === state.currentPage), momTab, 'right-0')}
           </> : <>
           {/* Left: Home + Progress */}
           <div className="contents">

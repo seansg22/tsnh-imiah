@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
 import { formatMoney, plain } from './momBank';
+import { loadExpenses, type Category, type Expense } from './momExpense';
 
 export type Market = 'hose' | 'nasdaq' | 'nyse'; // hose is in VND, the others in USD
 // one buy. amount: money paid. price: paid per share; not set (old lots, or a buy by money with the
@@ -93,8 +94,9 @@ export function historyOf(lots: Lot[], prices: Price[]) {
 
 // the money stocks moved in one bank account: buys are negative, sales positive. Read from the lots,
 // not copied into the account, so deleting a lot gives the money back.
-export function tradesOf(lots: (Lot | Rsu)[], accountId: string) {
-  return lots.flatMap(l => [
+type Trade = { key: string; date: string; amount: number; symbol: string; category?: Category; note?: string }; // category, note: an expense
+export function tradesOf(lots: (Lot | Rsu | Expense)[], accountId: string) {
+  return lots.flatMap((l): Trade[] => 'category' in l ? (l.accountId === accountId ? [{ key: l.id, date: l.date, amount: -l.amount, symbol: '', category: l.category, note: l.note }] : []) : [
     ...('paid' in l && l.accountId === accountId && l.paid ? [{ key: `${l.id}-buy`, date: l.date, amount: -l.paid, symbol: l.symbol }] : []),
     ...(l.sold?.accountId === accountId && l.sold.received ? [{ key: `${l.id}-sell`, date: l.sold.date, amount: l.sold.received, symbol: l.symbol }] : []),
   ]);
@@ -196,4 +198,5 @@ export function rsuHistory(list: Rsu[], today: string) {
 }
 
 // everything that can move bank money: bought lots and sold RSUs
-export const loadHoldings = () => [...loadLots(), ...loadRsus()];
+// everything that moves money in or out of bank accounts
+export const loadHoldings = () => [...loadLots(), ...loadRsus(), ...loadExpenses()];

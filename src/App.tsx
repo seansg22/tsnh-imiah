@@ -16,6 +16,7 @@ import { FoodScreen } from './screens/Food/FoodScreen';
 import { DietScreen } from './screens/Dad/DietScreen';
 import { SoonScreen } from './screens/Dad/SoonScreen';
 import { WorkoutScreen } from './screens/Dad/WorkoutScreen';
+import { ExpenseScreen } from './screens/Mom/ExpenseScreen';
 import { BankScreen } from './screens/Mom/BankScreen';
 import { StockScreen } from './screens/Mom/StockScreen';
 import { RsuScreen } from './screens/Mom/RsuScreen';
@@ -62,11 +63,10 @@ function AppContent() {
     insights: <InsightsScreen />,
     food: <FoodScreen />,
     mom: <OverallScreen />,
-    expense: <SoonScreen title="nav.momExpense" />,
+    expense: <ExpenseScreen />,
     bank: <BankScreen />,
     stock: <StockScreen />,
     rsu: <RsuScreen />,
-    momai: <SoonScreen title="nav.momAi" />,
     new: <SoonScreen title="nav.dadOverall" />,
     diet: <DietScreen />,
     workout: <WorkoutScreen />,

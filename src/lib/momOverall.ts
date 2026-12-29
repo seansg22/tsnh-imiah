@@ -1,6 +1,7 @@
-import { addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addMonths, differenceInCalendarDays, differenceInCalendarMonths, format, parseISO } from 'date-fns';
 import { BANKS, type Region } from '../data/banks';
 import { balance, interestOf, maturityOf, nextDue, openSavings, total, type BankAccount } from './momBank';
+import type { Category, Expense } from './momExpense';
 import { isVested, tradesOf, type Lot, type Market, type Rsu } from './momStock';
 
 export type Currency = 'vnd' | 'sgd' | 'usd';
@@ -38,23 +39,23 @@ export interface MoneyEvent {
 export type Part = 'bank' | 'saving' | 'stock' | 'rsu' | 'salary' | 'interest' | 'savingInterest' | 'vest' | 'gain';
 // one account, saving or stock inside a number. Income lines are per month. date: tells savings apart.
 // sold: stock profit and RSU income only, sold ones and held ones are separate lines
-export interface Line { part: Part; name: string; amount: number; date?: string; sold?: boolean }
+export interface Line { part: Part; name: string; amount: number; date?: string; sold?: boolean; bankId?: string } // bankId: interest lines, for the logo
 
-export interface Data { accounts: BankAccount[]; lots: Lot[]; rsus: Rsu[]; prices: Record<string, number> } // prices: today's, by priceKey
+export interface Data { accounts: BankAccount[]; lots: Lot[]; rsus: Rsu[]; expenses?: Expense[]; prices: Record<string, number> } // prices: today's, by priceKey
 
 // every number on the Overall page, in the currency `to`. Events keep their own currency.
 // unsold: income also counts stocks and RSUs not sold yet, otherwise only sales
-export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, today: string, to: Currency, unsold = false) {
+export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data, rates: Rates, today: string, to: Currency, unsold = false) {
   const assets = { bank: 0, saving: 0, stock: 0, rsu: 0 };
   const monthly = { salary: 0, interest: 0, savingInterest: 0 };
   const events: MoneyEvent[] = [];
   let locked = 0, vests = 0, gains = 0;
   const lines: Line[] = [];
   // same part, name, date and sold add up: many lots of one stock are one line
-  const add = (part: Part, name: string, amount: number, date?: string, sold?: boolean) => {
-    const same = lines.find(l => l.part === part && l.name === name && l.date === date && l.sold === sold);
+  const add = (part: Part, name: string, amount: number, date?: string, sold?: boolean, bankId?: string) => {
+    const same = lines.find(l => l.part === part && l.name === name && l.date === date && l.sold === sold && l.bankId === bankId);
     if (same) same.amount += amount;
-    else if (amount) lines.push({ part, name, amount, date, sold });
+    else if (amount) lines.push({ part, name, amount, date, sold, bankId });
   };
   const until = format(addMonths(parseISO(today), 12), 'yyyy-MM-dd');
   const since = format(addMonths(parseISO(today), -12), 'yyyy-MM-dd');
@@ -65,7 +66,7 @@ export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, 
     const currency = bankCurrency(region);
     const conv = (n: number) => exchange(n, currency, to, rates);
     const name = a.name || bank?.name || '';
-    const money = balance(a, tradesOf([...lots, ...rsus], a.id));
+    const money = balance(a, tradesOf([...lots, ...rsus, ...expenses], a.id));
     const open = openSavings(a);
     assets.bank += conv(money);
     assets.saving += conv(total(open));
@@ -79,7 +80,7 @@ export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, 
     if (a.interest && money > 0) {
       const perMonth = (money * a.interest.rate) / 1200;
       monthly.interest += conv(perMonth);
-      add('interest', name, conv(perMonth));
+      add('interest', name, conv(perMonth), undefined, undefined, a.bankId);
       // ponytail: shows one month of interest, even for a daily or weekly rule
       events.push({ key: a.interest.id, date: nextDue(a.interest, today), kind: 'interest', name, amount: perMonth, currency });
     }
@@ -91,7 +92,7 @@ export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, 
         // the year gets only what the period pays (up to 12 months, no renewal assumed), a month is 1/12 of it
         const perMonth = conv((s.amount * s.rate * Math.min(s.months, 12)) / 1200) / 12;
         monthly.savingInterest += perMonth;
-        add('savingInterest', name, perMonth, date);
+        add('savingInterest', name, perMonth, date, undefined, a.bankId);
       }
       if (date <= until) events.push({ key: s.id, date, kind: 'saving', name, amount: s.amount + interestOf(s, region), currency });
     }
@@ -139,6 +140,14 @@ export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, 
     }
   }
 
+  // spending: the average month since the first expense, looking back at most 12 calendar months
+  const firstMonth = format(addMonths(parseISO(today), -11), 'yyyy-MM');
+  const recent = expenses.filter(e => e.date.slice(0, 7) >= firstMonth && e.date <= today);
+  const months = recent.length ? differenceInCalendarMonths(parseISO(today), parseISO(recent.map(e => e.date).sort()[0])) + 1 : 1;
+  const byCategory = new Map<Category, number>();
+  for (const e of recent) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + exchange(e.amount, bankCurrency(e.region), to, rates) / months);
+  const spending = [...byCategory].sort((a, b) => b[1] - a[1]);
+
   const perMonth = monthly.salary + monthly.interest + monthly.savingInterest + (vests + gains) / 12;
   return {
     assets,
@@ -149,6 +158,8 @@ export function overallOf({ accounts, lots, rsus, prices }: Data, rates: Rates, 
     income: { ...monthly, vest: vests / 12, gain: gains / 12 },
     perMonth,
     perYear: perMonth * 12,
+    spending, // per month, biggest first
+    spentPerMonth: spending.reduce((s, [, n]) => s + n, 0),
     events: events.sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

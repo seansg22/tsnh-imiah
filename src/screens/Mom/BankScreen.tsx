@@ -683,7 +683,7 @@ function AccountCard({ account, onTransfer, onRemoveAuto, onAuto, onEdit, onDepo
   const active = openSavings(account);
   const trades = tradesOf(loadHoldings(), account.id);
   const history = [
-    ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: undefined })),
+    ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: x.category ? t(`expense.cat_${x.category}`) : `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: x.note })),
     ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: Math.abs(d.amount), out: d.amount < 0, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
     ...account.savings.filter(s => !s.noDeduct).map(s => ({ key: s.id, date: s.date, amount: s.amount, out: true, text: `${t('bank.move')} · ${t('bank.months', { n: s.months })} · ${t('bank.perYear', { rate: s.rate })}`, note: s.note })),
     // last, so that on the same day a close shows above its own move

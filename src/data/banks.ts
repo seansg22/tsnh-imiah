@@ -1,4 +1,5 @@
-// Singapore and Vietnam banks. Logos live in public/banks/ (VN from vietqr.io, SG site favicons), so they work offline.
+// Singapore and Vietnam banks. Logos live in public/banks/ (site favicons: an icon without the name stays readable small;
+// a VN bank with no good favicon keeps its vietqr.io wordmark), so they work offline.
 export type Region = 'sg' | 'vn';
 export interface Bank { id: string; region: Region; name: string; full?: string; logo?: string } // no logo: an icon is shown
 

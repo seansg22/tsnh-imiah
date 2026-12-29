@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount } from './momBank';
-import { exchange, overallOf, type Data } from './momOverall';
+import { DEFAULT_RATES, exchange, overallOf, type Data } from './momOverall';
 
 const rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
 const account: BankAccount = {
@@ -75,5 +75,18 @@ describe('overallOf', () => {
   it('converts through VND', () => {
     expect(exchange(10, 'usd', 'sgd', rates)).toBe(13);
     expect(exchange(2, 'sgd', 'vnd', rates)).toBe(40_000);
+  });
+});
+
+describe('spending', () => {
+  const e = { accountId: 'a', region: 'sg' as const, category: 'food' as const };
+  const spent = (expenses: { id: string; date: string; amount: number }[]) =>
+    overallOf({ accounts: [], lots: [], rsus: [], prices: {}, expenses: expenses.map(x => ({ ...e, ...x })) }, DEFAULT_RATES, '2026-12-29', 'sgd').spentPerMonth;
+
+  it('is the average month since the first expense, at most 12', () => {
+    expect(spent([])).toBe(0);
+    expect(spent([{ id: '1', date: '2026-12-01', amount: 100 }])).toBe(100);
+    expect(spent([{ id: '1', date: '2026-10-05', amount: 100 }, { id: '2', date: '2026-12-01', amount: 200 }])).toBe(100);
+    expect(spent([{ id: '1', date: '2026-01-05', amount: 120 }, { id: '2', date: '2025-12-30', amount: 999 }])).toBe(10);
   });
 });
