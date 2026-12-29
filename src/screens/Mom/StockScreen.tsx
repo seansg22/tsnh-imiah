@@ -409,10 +409,6 @@ function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot)
             {rows.map(row => (
               <li key={row.ids[0]}>
                 <button type="button" aria-expanded={openRow === row.ids[0]} onClick={() => setOpenRow(o => (o === row.ids[0] ? '' : row.ids[0]))} className="flex w-full items-center gap-2.5 py-2 text-left">
-                  {/* the same shape as on the chart */}
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-peachLight text-app-text">
-                    <Circle size={10} strokeWidth={3} />
-                  </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs font-extrabold text-app-text">{t('stock.bought')} {count(row.shares)}</span>
                     <span className="block text-[11px] tabular-nums text-textMuted">{day(row.date)} · {money(row.price)}</span>
