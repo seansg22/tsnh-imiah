@@ -83,3 +83,20 @@ export const BANKS: Bank[] = [
   vn('ivb', 'Indovina Bank'),
   vn('vrb', 'VRB', 'Liên doanh Việt - Nga'),
 ];
+
+// brand colors for the account cards, picked by eye; a bank not listed keeps the theme card
+export const BANK_COLORS: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    da291c: 'sg-dbs sg-ocbc vn-tcb vn-hdb vn-seab vn-msb vn-vba vn-pgb sg-hsbc vn-hsbc sg-icbc vn-scb',
+    '00539f': 'sg-posb vn-icb vn-acb vn-scvn vn-nab vn-vietbank vn-gpb vn-vrb vn-mbv',
+    '002f6c': 'sg-uob vn-uob sg-citibank vn-citibank sg-sbi vn-ivb vn-ncb vn-vccb vn-pbvn vn-hlbvn sg-hlf',
+    '007b40': 'vn-vcb sg-maribank vn-ocb vn-vpb vn-kbhn sg-anext',
+    '006b68': 'vn-bidv vn-bvb vn-abb',
+    '141ed2': 'vn-mb sg-trust',
+    '5e2590': 'vn-tpb sg-gxs vn-timo vn-cake',
+    e65c00: 'vn-shb vn-shbvn vn-lpb vn-eib sg-rhb vn-vib vn-klb',
+    ffc20e: 'sg-maybank vn-kbank vn-pvcb',
+    '0046ff': 'vn-wvn vn-stb vn-ubank vn-coopbank',
+    '8a1538': 'vn-cimb sg-cimb sg-boc vn-bab sg-sc vn-dbs',
+  }).flatMap(([color, ids]) => ids.split(' ').map(id => [id, `#${color}`])),
+);

@@ -6,7 +6,8 @@ import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
-import { BANKS, type Bank, type Region } from '../../data/banks';
+import { BANK_COLORS, BANKS, type Bank, type Region } from '../../data/banks';
+import { cardVars } from '../../lib/bankColor';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
@@ -450,7 +451,7 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
   ].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className={`bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div style={cardVars(BANK_COLORS[account.bankId])} className={`bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center gap-3">
         <Logo bank={bank} />
         <div className="flex-1 min-w-0">
@@ -561,7 +562,7 @@ export function BankScreen() {
           <Plus size={16} strokeWidth={2.6} />
           {t('bank.add')}
         </button>
-        <div className="mt-5 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-4">
           {accounts.map(a => (
             <AccountCard key={a.id} account={a} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onAuto={() => setForm({ type: 'auto', account: a })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
           ))}
