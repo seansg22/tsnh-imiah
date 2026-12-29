@@ -129,9 +129,10 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   const [rateText, setRateText] = useState('');
   const [months, setMonths] = useState(0);
   const [partsText, setPartsText] = useState('1');
+  const [deduct, setDeduct] = useState(true);
   const rate = parseRate(rateText);
   const left = balance(account, tradesOf(loadHoldings(), account.id));
-  const short = saving && !!amount && amount > left; // shown right away, not only on save
+  const short = saving && deduct && !!amount && amount > left; // shown right away, not only on save
   const parts = amount ? splitAmount(amount, saving ? Number(partsText) : 1, region) : null;
   const error = short ? 'bank.notEnough'
     : !tried ? null
@@ -144,7 +145,7 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   function save() {
     setTried(true);
     if (!parts || short || (saving && (!rate || !months))) return;
-    const extra = saving ? { rate: rate!, months } : {};
+    const extra = saving ? { rate: rate!, months, noDeduct: deduct ? undefined : true } : {};
     // each part is its own deposit
     onSave(parts.map(part => ({ id: crypto.randomUUID(), date, amount: part, note: note.trim() || undefined, ...extra })));
   }
@@ -163,6 +164,18 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
           {/* the parsed number, so a slip of a zero is easy to see */}
           {amount && <span className="block mt-1 text-sm font-bold text-peachDark">{saving ? '' : '+'}{formatMoney(amount, region)}</span>}
         </label>
+        {saving && (
+          <div role="group" aria-label={t('bank.deduct')}>
+            <span className={label}>{t('bank.deduct')}</span>
+            <div className="grid grid-cols-2 gap-2">
+            {[true, false].map(v => (
+              <button key={String(v)} type="button" aria-pressed={deduct === v} onClick={() => setDeduct(v)} className={`min-h-10 px-2 rounded-full border text-xs font-extrabold active:scale-95 transition ${deduct === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
+                {t(v ? 'bank.yes' : 'bank.no')}
+              </button>
+            ))}
+            </div>
+          </div>
+        )}
         {saving && (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -444,7 +457,7 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
   const history = [
     ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: undefined })),
     ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: d.amount, out: false, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
-    ...account.savings.map(s => ({ key: s.id, date: s.date, amount: s.amount, out: true, text: `${t('bank.move')} · ${t('bank.months', { n: s.months })} · ${t('bank.perYear', { rate: s.rate })}`, note: s.note })),
+    ...account.savings.filter(s => !s.noDeduct).map(s => ({ key: s.id, date: s.date, amount: s.amount, out: true, text: `${t('bank.move')} · ${t('bank.months', { n: s.months })} · ${t('bank.perYear', { rate: s.rate })}`, note: s.note })),
     // last, so that on the same day a close shows above its own move
     ...account.savings.flatMap(s => (s.closed ? [{ key: `${s.id}-closed`, date: s.closed.date, amount: returnedOf(s), out: false, text: `${t('bank.closeEarly')} · ${t('bank.interestOnly', { amount: formatMoney(s.closed.interest, region) })}`, note: undefined }] : [])),
   ].reverse().sort((a, b) => b.date.localeCompare(a.date));
@@ -471,8 +484,8 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
       <p className="mt-3 text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account, trades), region)}</p>
       <button onClick={onAuto} className="mt-1 w-full flex items-center gap-1.5 rounded-lg bg-peachLight/50 px-2 py-1.5 text-left text-xs font-bold text-app-text">
         <CalendarClock size={14} strokeWidth={2.4} className="shrink-0 text-peachDark" />
-        <span className="flex-1">{t('bank.auto')}</span>
-        <span className="text-textMuted">
+        <span className="flex-1 whitespace-nowrap">{t('bank.auto')}</span>
+        <span className="min-w-0 truncate text-textMuted">
           {[
             account.incomes?.length ? `${t('bank.income')} (${account.incomes.length})` : '',
             account.interest ? t('bank.perYear', { rate: account.interest.rate }) : '',

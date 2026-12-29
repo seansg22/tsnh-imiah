@@ -106,3 +106,12 @@ it('pays auto interest only on what stocks left in the account', () => {
   expect(postDue(a, '2026-01-03', 'sg').deposits[1].amount).toBe(1);
   expect(postDue(a, '2026-01-03', 'sg', [{ date: '2026-01-02', amount: -18250 }]).deposits[1].amount).toBe(0.5);
 });
+
+it('takes only deducted savings out of the balance', () => {
+  const old = { id: 'o', date: '2026-12-01', amount: 30, rate: 5, months: 6 }; // saved before noDeduct existed
+  const outside = { ...old, id: 'n', amount: 50, noDeduct: true };
+  const a = { id: 'a', bankId: 'sg-dbs', name: 'x', deposits: [{ id: 'd', date: '2026-12-01', amount: 100 }], savings: [old, outside] };
+  expect(balance(a)).toBe(70);
+  // closing still pays the money into the account
+  expect(balance({ ...a, savings: [{ ...outside, closed: { date: '2026-12-29', interest: 1 } }] })).toBe(151);
+});

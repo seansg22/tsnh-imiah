@@ -7,7 +7,8 @@ export interface Schedule { id: string; every: 'day' | 'week' | 'month'; day: nu
 export interface Income extends Schedule { amount: number; name?: string } // always monthly
 export interface Interest extends Schedule { rate: number } // % a year, on the balance
 // money moved to saving; rate is % a year. closed: ended early, the money and this interest went back to the account
-export interface Saving extends Deposit { rate: number; months: number; closed?: { date: string; interest: number; amount?: number } } // amount: only when less than the saved money came back
+// noDeduct: the money did not come from the account balance (old savings have no field: they did)
+export interface Saving extends Deposit { rate: number; months: number; noDeduct?: boolean; closed?: { date: string; interest: number; amount?: number } } // amount: only when less than the saved money came back
 export interface BankAccount { id: string; bankId: string; name: string; number?: string; deposits: Deposit[]; savings: Saving[]; incomes?: Income[]; interest?: Interest }
 
 export const PERIODS = [1, 3, 6, 9, 12, 13, 18, 24, 36]; // months
@@ -56,7 +57,7 @@ export const returnedOf = (s: Saving) =>
 export const balance = (a: BankAccount, trades: { amount: number }[] = []) => {
   const returned = a.savings.map(s => ({ ...s, amount: returnedOf(s) }));
   const traded = trades.reduce((sum, x) => sum + Math.round(x.amount * 100), 0);
-  return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings) * 100) + Math.round(total(returned) * 100) + traded) / 100;
+  return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings.filter(s => !s.noDeduct)) * 100) + Math.round(total(returned) * 100) + traded) / 100;
 };
 
 // a day that the month does not have (31 in April) falls on its last day
