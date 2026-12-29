@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -41,10 +41,14 @@ const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'workout',  icon: Dumbbell,        label: 'nav.dadWorkout'  },
 ];
 
-// Mom bar: the app menu, Overall, Expense, the Wallet dropdown
+// Mom bar: the app menu, the Overall dropdown, Expense, the Wallet dropdown
+const overallOptions: typeof dadTabs = [
+  { page: 'mom',       icon: ChartPie,      label: 'nav.momAssets' },
+  { page: 'momIncome', icon: Coins,         label: 'nav.momIncome' },
+  { page: 'momEvents', icon: CalendarClock, label: 'nav.momEvents' },
+];
 const momTabs: typeof dadTabs = [
-  { page: 'mom',     icon: ChartPie, label: 'nav.dadOverall' },
-  { page: 'expense', icon: Receipt,         label: 'nav.momExpense' },
+  { page: 'expense', icon: Receipt, label: 'nav.momExpense' },
 ];
 const walletOptions: typeof dadTabs = [
   { page: 'bank', icon: Landmark,  label: 'nav.momBank' },
@@ -172,6 +176,7 @@ export function BottomNav() {
             {dadTabs.map(item => tabButton(item))}
           </> : isMom ? <>
             {dropdown(appOptions, LayoutGrid, 'nav.apps', false, momTab)}
+            {dropdown(overallOptions, ChartPie, 'nav.dadOverall', overallOptions.some(o => o.page === state.currentPage), momTab)}
             {momTabs.map(item => tabButton(item, momTab))}
             {dropdown(walletOptions, Wallet, 'nav.momWallet', walletOptions.some(o => o.page === state.currentPage), momTab, 'right-0')}
           </> : <>

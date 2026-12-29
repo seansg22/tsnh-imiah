@@ -144,7 +144,7 @@ export function interestForDays(amount: number, rate: number, from: string, to: 
 export const formatMoney = (n: number, region: Region) =>
   region === 'vn'
     ? `${n.toLocaleString('vi-VN')} ₫`
-    : `S$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    : `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SGD`;
 
 // null when the text is not a clear positive amount: a wrong guess would save wrong money.
 // VND has no cents, "." or "," only group thousands. SGD: "," groups thousands, "." is the decimal point.

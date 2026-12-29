@@ -39,6 +39,19 @@ describe('overallOf', () => {
     ]);
   });
 
+  it('tells the currency of every asset, for the original view', () => {
+    expect(o.lines.filter(l => ['bank', 'saving', 'stock', 'rsu'].includes(l.part)).map(l => [l.part, l.currency])).toEqual([['bank', 'sgd'], ['saving', 'sgd'], ['stock', 'usd'], ['rsu', 'usd']]);
+  });
+
+  it('keeps spending lines per category and currency', () => {
+    const expenses = [
+      { id: '1', date: '2026-12-01', accountId: 'a', region: 'sg' as const, category: 'food' as const, amount: 10 },
+      { id: '2', date: '2026-12-02', accountId: 'b', region: 'vn' as const, category: 'food' as const, amount: 40_000 },
+    ];
+    const spent = overallOf({ ...data, expenses }, rates, '2026-12-29', 'sgd').lines.filter(l => l.part === 'spending');
+    expect(spent.map(l => [l.name, l.currency, l.amount])).toEqual([['food', 'sgd', 10], ['food', 'vnd', 2]]);
+  });
+
   it('counts fixed income, interest and only what was sold by default', () => {
     // RSU sold in the last 12 months: 6 shares x 90 USD = 702 SGD
     expect(o.income).toEqual({ salary: 5000, interest: 1, savingInterest: 2.5, vest: 58.5, gain: 0 });

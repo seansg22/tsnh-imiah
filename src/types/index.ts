@@ -132,7 +132,7 @@ export interface SleepEntry {
   fellAsleep?: string[]; // keys of SLEEP_WAYS
 }
 
-export type Page = 'onboarding' | 'today' | 'milestones' | 'insights' | 'growth' | 'settings' | 'ai' | 'wonderweek' | 'babyprofile' | 'food' | 'mom' | 'expense' | 'bank' | 'stock' | 'rsu' | 'new' | 'diet' | 'workout' | 'fooddiary' | 'sleep';
+export type Page = 'onboarding' | 'today' | 'milestones' | 'insights' | 'growth' | 'settings' | 'ai' | 'wonderweek' | 'babyprofile' | 'food' | 'mom' | 'momIncome' | 'momEvents' | 'expense' | 'bank' | 'stock' | 'rsu' | 'new' | 'diet' | 'workout' | 'fooddiary' | 'sleep';
 
 export interface AppState {
   babyProfile: BabyProfile | null;

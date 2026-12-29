@@ -130,7 +130,7 @@ export function searchStocks<T extends [symbol: string, name: string, ...rest: u
 export const stockMoney = (n: number, market: Market) =>
   market === 'hose'
     ? formatMoney(Math.round(n), 'vn')
-    : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    : `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
 
 // RSU: shares given by the company, no money paid. date: the vest day, the shares are locked before it.
 // price: per share on the vest day; not set (old entries, or left as suggested) means that day's price from the API
