@@ -1,7 +1,7 @@
 import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO, subDays } from 'date-fns';
 import { BANKS, type Bank, type Region } from '../data/banks';
 
-export interface Deposit { id: string; date: string; amount: number; note?: string; kind?: 'income' | 'interest' } // date: "YYYY-MM-DD"; kind: added by itself
+export interface Deposit { id: string; date: string; amount: number; note?: string; kind?: 'income' | 'interest' | 'transfer' } // date: "YYYY-MM-DD"; kind: not typed as a deposit. A transfer out has a negative amount
 // day: 1-31 of the month, or the weekday (0 = Sunday) when weekly. from: only dates after it are added
 export interface Schedule { id: string; every: 'day' | 'week' | 'month'; day: number; from: string }
 export interface Income extends Schedule { amount: number; name?: string } // always monthly
@@ -59,6 +59,18 @@ export const balance = (a: BankAccount, trades: { amount: number }[] = []) => {
   const traded = trades.reduce((sum, x) => sum + Math.round(x.amount * 100), 0);
   return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings.filter(s => !s.noDeduct)) * 100) + Math.round(total(returned) * 100) + traded) / 100;
 };
+
+// what arrives on the other side. rate: VND for 1 SGD, only used between regions
+export function convert(amount: number, from: Region, to: Region, rate: number) {
+  if (from === to) return amount;
+  return from === 'sg' ? Math.round(amount * rate) : Math.round((amount * 100) / rate) / 100;
+}
+
+// money out of one account and into another: a negative entry and a positive one
+export function transfer(list: BankAccount[], fromId: string, toId: string, sent: number, received: number, date: string, note?: string): BankAccount[] {
+  const add = (a: BankAccount, amount: number): BankAccount => ({ ...a, deposits: [...a.deposits, { id: crypto.randomUUID(), date, amount, note, kind: 'transfer' }] });
+  return list.map(a => (a.id === fromId ? add(a, -sent) : a.id === toId ? add(a, received) : a));
+}
 
 // a day that the month does not have (31 in April) falls on its last day
 const isDue = (r: Schedule, d: Date) =>

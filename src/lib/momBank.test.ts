@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BANKS } from '../data/banks';
-import { balance, interestForDays, nextDue, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, postDue, keepFrom } from './momBank';
+import { balance, interestForDays, nextDue, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, postDue, keepFrom, convert, transfer } from './momBank';
 
 describe('mom bank', () => {
   it('sums deposits without float drift', () => {
@@ -135,4 +135,22 @@ it('works out early close interest from a yearly rate and the days held', () => 
   expect(interestForDays(36_500_000, 1, '2026-01-01', '2026-01-11', 'vn')).toBe(10_000);
   expect(interestForDays(1000, 3.65, '2026-01-01', '2026-01-02', 'sg')).toBe(0.1);
   expect(interestForDays(1000, 5, '2026-01-02', '2026-01-01', 'sg')).toBe(0);
+});
+
+describe('transfer', () => {
+  it('converts only between regions', () => {
+    expect(convert(100, 'sg', 'sg', 0)).toBe(100);
+    expect(convert(100.5, 'sg', 'vn', 19500)).toBe(1959750);
+    expect(convert(1000000, 'vn', 'sg', 19500)).toBe(51.28);
+  });
+
+  it('takes from one account and adds to the other', () => {
+    const account = (id: string) => ({ id, bankId: 'sg-dbs', name: id, deposits: [{ id: `${id}-d`, date: '2026-01-01', amount: 100 }], savings: [] });
+    const [a, b, c] = transfer([account('a'), account('b'), account('c')], 'a', 'b', 40, 780000, '2026-02-01');
+    expect(balance(a)).toBe(60);
+    expect(balance(b)).toBe(780100);
+    expect(balance(c)).toBe(100);
+    // an unknown destination: money sent outside the app
+    expect(balance(transfer([account('a')], 'a', 'other', 40, 40, '2026-02-01')[0])).toBe(60);
+  });
 });

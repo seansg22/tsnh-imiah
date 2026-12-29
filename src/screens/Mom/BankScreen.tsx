@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { CalendarClock, ChevronDown, Landmark, Pencil, PiggyBank, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, CalendarClock, Check, ChevronDown, Landmark, Pencil, Percent, PiggyBank, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -11,7 +11,7 @@ import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
 import { record } from '../../lib/history';
-import { BANK_KEY, balance, keepFrom, nextDue, postDue, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
+import { BANK_KEY, balance, convert, transfer, keepFrom, nextDue, postDue, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
@@ -28,6 +28,12 @@ function Logo({ bank, small }: { bank?: Bank; small?: boolean }) {
       {bank?.logo ? <img src={bank.logo} alt="" loading="lazy" className="max-w-full max-h-full object-contain" /> : <Landmark size={14} className="text-pageBottom" />}
     </span>
   );
+}
+
+// a soft glow behind the logo; a little white keeps navy visible on the dark card
+function glowOf(bankId: string) {
+  const color = BANK_COLORS[bankId];
+  return color ? { backgroundImage: `radial-gradient(75% 140px at 0% 0%, color-mix(in srgb, color-mix(in srgb, ${color}, white 15%) 55%, transparent), transparent)` } : undefined;
 }
 
 // a dropdown with a search box, banks grouped by region
@@ -133,6 +139,59 @@ function YesNo({ title, value, onChange }: { title: string; value: boolean; onCh
   );
 }
 
+// the account the money moves in or out of
+function AccountHero({ account, value, region }: { account: BankAccount; value: number; region: Region }) {
+  const bank = bankOf(account.bankId);
+  return (
+    <div style={glowOf(account.bankId)} className={`flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+      <Logo bank={bank} />
+      <span className="flex-1 min-w-0 truncate text-sm font-extrabold text-app-text">{account.name || bank?.name}</span>
+      <span className="text-sm font-extrabold tabular-nums text-app-text">{formatMoney(value, region)}</span>
+    </div>
+  );
+}
+
+function BigAmount({ region, text, onChange, sign = '', autoFocus }: { region: Region; text: string; onChange: (v: string) => void; sign?: string; autoFocus?: boolean }) {
+  const { t } = useLang();
+  const amount = parseAmount(text, region);
+  return (
+    <div className="rounded-2xl border border-peachLight bg-peachLight/50 px-4 py-4 text-center">
+      <label className="block">
+        <span className="text-xs font-extrabold uppercase text-textMuted">{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
+        <input autoFocus={autoFocus} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => onChange(e.target.value)} placeholder="0" className="w-full bg-transparent text-center text-4xl font-extrabold tabular-nums text-app-text placeholder:text-textMuted outline-none" />
+      </label>
+      {/* the parsed number, so a slip of a zero is easy to see */}
+      {amount && <p className="text-sm font-bold text-peachDark">{sign}{formatMoney(amount, region)}</p>}
+    </div>
+  );
+}
+
+// the number the form leads to, set apart from the inputs
+function Result({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="fade-in rounded-2xl border border-dashed border-peachDark px-4 py-3 text-center">
+      <p className="text-xs font-bold text-textMuted">{title}</p>
+      <p className="text-2xl font-extrabold tabular-nums text-peachDark">{value}</p>
+    </div>
+  );
+}
+
+// a short list of choices, all visible: one tap instead of a dropdown
+function Chips<T extends string | number>({ title, options, value, onChange, cols }: { title: string; options: [T, string][]; value: T; onChange: (v: T) => void; cols: string }) {
+  return (
+    <div role="group" aria-label={title}>
+      <span className={label}>{title}</span>
+      <div className={`grid ${cols} gap-2`}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // a deposit, or (saving) a move of the account's own money to saving
 function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount; saving: boolean; onSave: (entries: Deposit[] | Saving[]) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -150,6 +209,10 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   const left = balance(account, tradesOf(loadHoldings(), account.id));
   const short = saving && deduct && !!amount && amount > left; // shown right away, not only on save
   const parts = amount ? splitAmount(amount, saving ? Number(partsText) : 1, region) : null;
+  // what all the parts bring back when they end
+  const payout = saving && parts && rate && months
+    ? total(parts.flatMap(part => [part, interestOf({ id: '', date, amount: part, rate, months }, region)]).map(n => ({ id: '', date, amount: n })))
+    : null;
   const error = short ? 'bank.notEnough'
     : !tried ? null
     : !amount ? 'bank.needAmount'
@@ -167,35 +230,19 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   }
 
   return (
-    <FullPageForm title={t(saving ? 'bank.move' : 'bank.deposit')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t(saving ? 'bank.move' : 'bank.deposit')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t(saving ? 'bank.move' : 'bank.deposit')}</button>}>
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm font-extrabold text-app-text">
-          <Logo bank={bankOf(account.bankId)} small />
-          <span className="flex-1">{account.name || bankOf(account.bankId)?.name}</span>
-          {saving && <span className="tabular-nums text-textMuted">{formatMoney(left, region)}</span>}
-        </div>
-        <label className="block">
-          <span className={label}>{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
-          <input autoFocus inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          {/* the parsed number, so a slip of a zero is easy to see */}
-          {amount && <span className="block mt-1 text-sm font-bold text-peachDark">{saving ? '' : '+'}{formatMoney(amount, region)}</span>}
-        </label>
+        <AccountHero account={account} value={left} region={region} />
+        <BigAmount autoFocus region={region} text={text} onChange={setText} sign={saving ? '' : '+'} />
+        {!saving && amount && <Result title={t('bank.after')} value={formatMoney(total([{ id: '', date, amount: left }, { id: '', date, amount }]), region)} />}
         {saving && <YesNo title={t('bank.deduct')} value={deduct} onChange={setDeduct} />}
         {saving && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className={label}>{t('bank.rate')}</span>
-                <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-              </label>
-              <label className="block">
-                <span className={label}>{t('bank.period')}</span>
-                <select value={months || ''} onChange={e => setMonths(Number(e.target.value))} className={`${smallInputCls} h-[34px] appearance-none`}>
-                  <option value="" disabled>{t('bank.pickPeriod')}</option>
-                  {PERIODS.map(m => <option key={m} value={m}>{t('bank.months', { n: m })}</option>)}
-                </select>
-              </label>
-            </div>
+            <Chips title={t('bank.period')} cols="grid-cols-3" value={months} onChange={setMonths} options={PERIODS.map(m => [m, t('bank.months', { n: m })])} />
+            <label className="block">
+              <span className={label}>{t('bank.rate')}</span>
+              <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+            </label>
             <label className="block">
               <span className={label}>{t('bank.parts')}</span>
               <input type="number" inputMode="numeric" min={1} max={MAX_PARTS} value={partsText} onChange={e => setPartsText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
@@ -208,6 +255,7 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
             </label>
           </>
         )}
+        {payout !== null && <Result title={t('bank.payout')} value={formatMoney(payout, region)} />}
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
@@ -217,6 +265,123 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
           <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
         </label>
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error, { max: MAX_PARTS })}</p>}
+      </div>
+    </FullPageForm>
+  );
+}
+
+const OTHER = 'other'; // money sent outside the app: it only leaves this account
+
+// the two kinds of row in the destination list
+function Destination({ account }: { account: BankAccount }) {
+  const bank = bankOf(account.bankId);
+  return (
+    <>
+      <Logo bank={bank} />
+      <span className="flex-1 min-w-0">
+        <span className="block truncate text-sm font-extrabold text-app-text">{account.name || bank?.name}</span>
+        <span className="block truncate text-xs text-textMuted">{bank?.name}</span>
+      </span>
+    </>
+  );
+}
+
+function Outside() {
+  const { t } = useLang();
+  return (
+    <>
+      <span className="shrink-0 w-10 h-7 flex items-center justify-center text-peachDark">
+        <Send size={18} strokeWidth={2.4} />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-extrabold text-app-text">{t('bank.other')}</span>
+        <span className="block text-xs text-textMuted">{t('bank.otherHint')}</span>
+      </span>
+    </>
+  );
+}
+
+// money from this account to another one; between Vietnam and Singapore a rate is needed
+function TransferForm({ account, others, onSave, onClose }: { account: BankAccount; others: BankAccount[]; onSave: (toId: string, sent: number, received: number, date: string, note?: string) => void; onClose: () => void }) {
+  const { t } = useLang();
+  const [toId, setToId] = useState('');
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [rateText, setRateText] = useState('');
+  const [date, setDate] = useState(() => dateValue(new Date().toISOString()));
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+  const region = bankOf(account.bankId)?.region ?? 'sg';
+  const to = others.find(a => a.id === toId);
+  const outside = toId === OTHER;
+  const toRegion = to ? bankOf(to.bankId)?.region ?? 'sg' : region;
+  const cross = toRegion !== region;
+  const amount = parseAmount(text, region);
+  const rate = parseAmount(rateText, 'vn'); // VND for 1 SGD: a whole number
+  const received = amount && to && (!cross || rate) ? convert(amount, region, toRegion, rate ?? 0) : null;
+  const left = balance(account, tradesOf(loadHoldings(), account.id));
+  const short = !!amount && amount > left;
+  const error = short ? 'bank.notEnough'
+    : !tried ? null
+    : !to && !outside ? 'bank.needBank'
+    : !amount ? 'bank.needAmount'
+    : cross && !rate ? 'bank.needFx'
+    : to && !received ? 'bank.needAmount' // too small to be worth one cent after the rate
+    : null;
+
+  function save() {
+    setTried(true);
+    if (!toId || !amount || (to && !received) || short) return;
+    onSave(toId, amount, received ?? amount, date, note.trim() || undefined);
+  }
+
+  return (
+    <FullPageForm title={t('bank.transfer')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('bank.transfer')}</button>}>
+      <div className="space-y-3">
+        <AccountHero account={account} value={left} region={region} />
+        <div className="relative z-10 -my-1 flex justify-center">
+          <span className="w-9 h-9 rounded-full bg-peachDark text-pageBottom flex items-center justify-center shadow-[0_4px_16px_rgb(var(--c-peachDark)/0.3)]">
+            <ArrowDown size={18} strokeWidth={3} />
+          </span>
+        </div>
+        <div role="group" aria-label={t('bank.transferTo')}>
+          <span className={label}>{t('bank.transferTo')}</span>
+          {/* closed: only the choice. open: every destination */}
+          <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} style={to && glowOf(to.bankId)} className={`w-full flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 min-h-[60px] border-peachLight text-left active:scale-[0.98] transition`}>
+            {to ? <Destination account={to} /> : outside ? <Outside /> : <span className="flex-1 text-sm text-textMuted">{t('bank.pickAccount')}</span>}
+            <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+          {open && (
+            <div className="fade-in mt-2 space-y-2">
+              {[...others, undefined].map(a => {
+                const id = a?.id ?? OTHER;
+                return (
+                  <button key={id} type="button" aria-pressed={toId === id} onClick={() => { setToId(id); setOpen(false); }} style={a && glowOf(a.bankId)} className={`w-full flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 text-left active:scale-[0.98] transition ${toId === id ? 'border-peachDark' : 'border-peachLight opacity-70'}`}>
+                    {a ? <Destination account={a} /> : <Outside />}
+                    {toId === id && <Check size={18} strokeWidth={3} className="shrink-0 text-peachDark" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <BigAmount region={region} text={text} onChange={setText} />
+        {cross && (
+          <label className="block">
+            <span className={label}>{t('bank.fx')}</span>
+            <input inputMode="numeric" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+          </label>
+        )}
+        {to && received !== null && <Result title={t('bank.receives')} value={`+${formatMoney(received, toRegion)}`} />}
+        <div>
+          <span className={label}>{t('eat.date')}</span>
+          <DateInput compact value={date} onChange={setDate} />
+        </div>
+        <label className="block">
+          <span className={label}>{t('bank.note')}</span>
+          <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
+        </label>
+        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -245,7 +410,7 @@ function AutoForm({ account, onSave, onClose }: { account: BankAccount; onSave: 
   const { t, lang } = useLang();
   const region = bankOf(account.bankId)?.region ?? 'sg';
   const today = dateValue(new Date().toISOString());
-  const blank = () => ({ id: crypto.randomUUID(), day: 1, name: '', text: '' });
+  const blank = () => ({ id: crypto.randomUUID(), day: 28, name: '', text: '' });
   // only new entries: the saved ones are shown and removed on the account card
   const [rows, setRows] = useState(() => [blank()]);
   const [rateText, setRateText] = useState('');
@@ -270,44 +435,41 @@ function AutoForm({ account, onSave, onClose }: { account: BankAccount; onSave: 
   }
 
   return (
-    <FullPageForm title={t('bank.addAuto')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('bank.addAuto')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('bank.addAuto')}</button>}>
       <div className="space-y-3">
-        <span className={label}>{t('bank.income')}</span>
+        <AccountHero account={account} value={balance(account, tradesOf(loadHoldings(), account.id))} region={region} />
+        <div className="flex items-center gap-1.5 pt-2 text-sm font-extrabold text-app-text">
+          <CalendarClock size={16} strokeWidth={2.4} className="text-peachDark" />
+          {t('bank.income')}
+        </div>
         {rows.map(r => (
-          <div key={r.id} className="space-y-2 rounded-lg bg-peachLight/50 p-2">
+          <div key={r.id} className={`space-y-2 rounded-2xl border border-peachLight bg-surface p-3 ${cardShadow}`}>
             <div className="flex gap-2">
               <input value={r.name} onChange={e => set(r.id, { name: e.target.value })} placeholder={t('bank.incomePh')} aria-label={t('bank.incomeName')} className={smallInputCls} />
               <button onClick={() => setRows(list => list.filter(x => x.id !== r.id))} aria-label={t('eat.delete')} className="px-1 text-textMuted active:scale-90 transition">
                 <Trash2 size={16} />
               </button>
             </div>
-            <div className="grid grid-cols-[2fr_1fr] gap-2">
-              <label className="block">
-                <span className={label}>{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
-                <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={r.text} onChange={e => set(r.id, { text: e.target.value })} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-              </label>
-              <DayOfMonth value={r.day} onChange={d => set(r.id, { day: d })} />
-            </div>
-            {parseAmount(r.text, region) && <span className="block text-sm font-bold text-peachDark">+{formatMoney(parseAmount(r.text, region)!, region)}</span>}
+            <BigAmount region={region} text={r.text} onChange={v => set(r.id, { text: v })} sign="+" />
+            <DayOfMonth value={r.day} onChange={d => set(r.id, { day: d })} />
           </div>
         ))}
-        <button onClick={() => setRows(list => [...list, blank()])} className="w-full h-9 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5">
+        <button onClick={() => setRows(list => [...list, blank()])} className="w-full h-10 rounded-2xl border-2 border-dashed border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
           <Plus size={16} strokeWidth={2.6} />
           {t('bank.addIncome')}
         </button>
       </div>
       <div className="mt-6 space-y-3">
-        <label className="block">
-          <span className={label}>{t('bank.accountRate')}</span>
-          <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder={t('bank.optional')} className={`${smallInputCls} tabular-nums`} />
-        </label>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex items-center gap-1.5 text-sm font-extrabold text-app-text">
+          <Percent size={16} strokeWidth={2.4} className="text-peachDark" />
+          {t('bank.kind_interest')}
+        </div>
+        <div className={`space-y-3 rounded-2xl border border-peachLight bg-surface p-3 ${cardShadow}`}>
           <label className="block">
-            <span className={label}>{t('bank.every')}</span>
-            <select value={every} onChange={e => { const next = e.target.value as Interest['every']; setEvery(next); setDay(1); }} className={selectCls}>
-              {(['day', 'week', 'month'] as const).map(v => <option key={v} value={v}>{t(`bank.every_${v}`)}</option>)}
-            </select>
+            <span className={label}>{t('bank.accountRate')}</span>
+            <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder={t('bank.optional')} className={`${smallInputCls} tabular-nums`} />
           </label>
+          <Chips title={t('bank.every')} cols="grid-cols-3" value={every} onChange={next => { setEvery(next); setDay(1); }} options={(['day', 'week', 'month'] as const).map(v => [v, t(`bank.every_${v}`)])} />
           {every === 'month' && <DayOfMonth value={day} onChange={setDay} />}
           {every === 'week' && (
             <label className="block">
@@ -562,7 +724,7 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
   );
 }
 
-function AccountCard({ account, onRemoveAuto, onAuto, onEdit, onDeposit, onMove, onDelete, onCloseEarly }: { account: BankAccount; onCloseEarly: (s: Saving) => void; onRemoveAuto: (id: string) => void; onAuto: () => void; onDelete: () => void; onEdit: () => void; onDeposit: () => void; onMove: () => void }) {
+function AccountCard({ account, onTransfer, onRemoveAuto, onAuto, onEdit, onDeposit, onMove, onDelete, onCloseEarly }: { account: BankAccount; onTransfer: () => void; onCloseEarly: (s: Saving) => void; onRemoveAuto: (id: string) => void; onAuto: () => void; onDelete: () => void; onEdit: () => void; onDeposit: () => void; onMove: () => void }) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   const bank = bankOf(account.bankId);
@@ -572,18 +734,14 @@ function AccountCard({ account, onRemoveAuto, onAuto, onEdit, onDeposit, onMove,
   const trades = tradesOf(loadHoldings(), account.id);
   const history = [
     ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: undefined })),
-    ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: d.amount, out: false, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
+    ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: Math.abs(d.amount), out: d.amount < 0, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
     ...account.savings.filter(s => !s.noDeduct).map(s => ({ key: s.id, date: s.date, amount: s.amount, out: true, text: `${t('bank.move')} · ${t('bank.months', { n: s.months })} · ${t('bank.perYear', { rate: s.rate })}`, note: s.note })),
     // last, so that on the same day a close shows above its own move
     ...account.savings.flatMap(s => (s.closed && !s.closed.noCredit ? [{ key: `${s.id}-closed`, date: s.closed.date, amount: returnedOf(s), out: false, text: `${t('bank.closeEarly')} · ${t('bank.interestOnly', { amount: formatMoney(s.closed.interest, region) })}`, note: undefined }] : [])),
   ].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
-  const color = BANK_COLORS[account.bankId];
-  // a soft glow behind the logo; a little white keeps navy visible on the dark card
-  const glow = color && { backgroundImage: `radial-gradient(75% 140px at 0% 0%, color-mix(in srgb, color-mix(in srgb, ${color}, white 15%) 55%, transparent), transparent)` };
-
   return (
-    <div style={glow || undefined} className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div style={glowOf(account.bankId)} className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center gap-3">
         <Logo bank={bank} />
         <div className="flex-1 min-w-0">
@@ -600,10 +758,16 @@ function AccountCard({ account, onRemoveAuto, onAuto, onEdit, onDeposit, onMove,
       <p className="mt-3 text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account, trades), region)}</p>
       <AutoInfo account={account} region={region} onAdd={onAuto} onRemove={onRemoveAuto} />
       <Savings savings={active} region={region} onAdd={onMove} onCloseEarly={onCloseEarly} />
-      <button onClick={onDeposit} className={`${primaryBtn} mt-3`}>
-        <Plus size={16} strokeWidth={2.6} />
-        {t('bank.deposit')}
-      </button>
+      <div className="mt-3 flex gap-2">
+        <button onClick={onDeposit} className={primaryBtn}>
+          <Plus size={16} strokeWidth={2.6} />
+          {t('bank.deposit')}
+        </button>
+        <button onClick={onTransfer} className="w-full h-10 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+          <ArrowLeftRight size={16} strokeWidth={2.6} />
+          {t('bank.transfer')}
+        </button>
+      </div>
       {SHOW_HISTORY && (
         <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 w-full h-8 text-xs font-extrabold text-textMuted flex items-center justify-center gap-1">
           {t('eat.history')} ({history.length})
@@ -647,7 +811,7 @@ function store(list: BankAccount[]) {
 export function BankScreen() {
   const { t } = useLang();
   const [accounts, setAccounts] = useState(loadAndPost);
-  const [form, setForm] = useState<{ type: 'account'; account?: BankAccount } | { type: 'deposit' | 'move' | 'auto'; account: BankAccount } | { type: 'close'; account: BankAccount; saving: Saving } | null>(null);
+  const [form, setForm] = useState<{ type: 'account'; account?: BankAccount } | { type: 'deposit' | 'move' | 'auto' | 'transfer'; account: BankAccount } | { type: 'close'; account: BankAccount; saving: Saving } | null>(null);
 
   const [deleteId, setDeleteId] = useState<string | null>(null); // the account waiting for "are you sure"
   const [removeRule, setRemoveRule] = useState<{ accountId: string; ruleId: string } | null>(null);
@@ -686,7 +850,7 @@ export function BankScreen() {
         </div>
         <div className="mt-4 flex flex-col gap-4">
           {accounts.map(a => (
-            <AccountCard key={a.id} account={a} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onRemoveAuto={ruleId => setRemoveRule({ accountId: a.id, ruleId })} onAuto={() => setForm({ type: 'auto', account: a })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
+            <AccountCard key={a.id} account={a} onTransfer={() => setForm({ type: 'transfer', account: a })} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onRemoveAuto={ruleId => setRemoveRule({ accountId: a.id, ruleId })} onAuto={() => setForm({ type: 'auto', account: a })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
           ))}
         </div>
       </div>
@@ -726,6 +890,14 @@ export function BankScreen() {
             ...x,
             savings: x.savings.map(s => (s.id === form.saving.id ? { ...s, closed } : s)),
           })))}
+        />
+      )}
+      {form?.type === 'transfer' && (
+        <TransferForm
+          account={form.account}
+          others={accounts.filter(a => a.id !== form.account.id)}
+          onClose={() => setForm(null)}
+          onSave={(toId, sent, received, date, note) => update(list => transfer(list, form.account.id, toId, sent, received, date, note))}
         />
       )}
       {form?.type === 'auto' && (
