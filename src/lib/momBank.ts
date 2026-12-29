@@ -81,7 +81,7 @@ export function parseAmount(text: string, region: Region): number | null {
 export const parseInterest = (text: string, region: Region) => (/^0*$/.test(text.trim()) ? 0 : parseAmount(text, region));
 
 // lower case without Vietnamese accents, so "a chau" finds "Á Châu"
-const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+export const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase();
 
 export function searchBanks(q: string): Bank[] {
   const needle = plain(q.trim());
