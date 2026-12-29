@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BANKS } from '../data/banks';
-import { balance, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, postDue, keepFrom } from './momBank';
+import { balance, interestForDays, nextDue, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, postDue, keepFrom } from './momBank';
 
 describe('mom bank', () => {
   it('sums deposits without float drift', () => {
@@ -114,4 +114,25 @@ it('takes only deducted savings out of the balance', () => {
   expect(balance(a)).toBe(70);
   // closing still pays the money into the account
   expect(balance({ ...a, savings: [{ ...outside, closed: { date: '2026-12-29', interest: 1 } }] })).toBe(151);
+});
+
+it('finds the next pay date after today and after the start', () => {
+  const r = { id: 'r', every: 'month' as const, day: 31, from: '2026-01-01' };
+  expect(nextDue(r, '2026-04-30')).toBe('2026-05-31');
+  expect(nextDue(r, '2026-04-29')).toBe('2026-04-30'); // a short month pays on its last day
+  expect(nextDue({ ...r, every: 'day', from: '2026-05-10' }, '2026-05-01')).toBe('2026-05-11');
+});
+
+it('can close a saving without paying into the account', () => {
+  const s = { id: 's', date: '2026-12-01', amount: 30, rate: 5, months: 6 };
+  const a = { id: 'a', bankId: 'sg-dbs', name: 'x', deposits: [{ id: 'd', date: '2026-12-01', amount: 100 }] };
+  const closed = { date: '2026-12-29', interest: 1 };
+  expect(balance({ ...a, savings: [{ ...s, closed }] })).toBe(101); // old closes have no noCredit: paid in
+  expect(balance({ ...a, savings: [{ ...s, closed: { ...closed, noCredit: true } }] })).toBe(70);
+});
+
+it('works out early close interest from a yearly rate and the days held', () => {
+  expect(interestForDays(36_500_000, 1, '2026-01-01', '2026-01-11', 'vn')).toBe(10_000);
+  expect(interestForDays(1000, 3.65, '2026-01-01', '2026-01-02', 'sg')).toBe(0.1);
+  expect(interestForDays(1000, 5, '2026-01-02', '2026-01-01', 'sg')).toBe(0);
 });

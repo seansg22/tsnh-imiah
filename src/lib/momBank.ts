@@ -8,7 +8,7 @@ export interface Income extends Schedule { amount: number; name?: string } // al
 export interface Interest extends Schedule { rate: number } // % a year, on the balance
 // money moved to saving; rate is % a year. closed: ended early, the money and this interest went back to the account
 // noDeduct: the money did not come from the account balance (old savings have no field: they did)
-export interface Saving extends Deposit { rate: number; months: number; noDeduct?: boolean; closed?: { date: string; interest: number; amount?: number } } // amount: only when less than the saved money came back
+export interface Saving extends Deposit { rate: number; months: number; noDeduct?: boolean; closed?: { date: string; interest: number; amount?: number; noCredit?: boolean } } // amount: only when less than the saved money came back. noCredit: the money did not go back into the account
 export interface BankAccount { id: string; bankId: string; name: string; number?: string; deposits: Deposit[]; savings: Saving[]; incomes?: Income[]; interest?: Interest }
 
 export const PERIODS = [1, 3, 6, 9, 12, 13, 18, 24, 36]; // months
@@ -55,7 +55,7 @@ export const returnedOf = (s: Saving) =>
 // what is left in the account: moving to saving takes money out of it, closing brings money back
 // trades: money moved by stocks (tradesOf), negative for a buy
 export const balance = (a: BankAccount, trades: { amount: number }[] = []) => {
-  const returned = a.savings.map(s => ({ ...s, amount: returnedOf(s) }));
+  const returned = a.savings.filter(s => !s.closed?.noCredit).map(s => ({ ...s, amount: returnedOf(s) }));
   const traded = trades.reduce((sum, x) => sum + Math.round(x.amount * 100), 0);
   return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings.filter(s => !s.noDeduct)) * 100) + Math.round(total(returned) * 100) + traded) / 100;
 };
@@ -63,6 +63,13 @@ export const balance = (a: BankAccount, trades: { amount: number }[] = []) => {
 // a day that the month does not have (31 in April) falls on its last day
 const isDue = (r: Schedule, d: Date) =>
   r.every === 'day' || (r.every === 'week' ? d.getDay() === r.day : d.getDate() === Math.min(r.day, getDaysInMonth(d)));
+
+// the first date after today (and after the rule's start) that the rule pays
+export function nextDue(r: Schedule, today: string): string {
+  let d = addDays(parseISO(r.from > today ? r.from : today), 1);
+  while (!isDue(r, d)) d = addDays(d, 1);
+  return format(d, 'yyyy-MM-dd');
+}
 
 // adds every income and interest that came due up to today, also the ones missed while the app was closed.
 // The ids come from the rule and the date, so running it twice (or on two synced devices) adds nothing twice.
@@ -114,6 +121,12 @@ export const maturityOf = (s: Saving) => format(addMonths(parseISO(s.date), s.mo
 export function interestOf(s: Saving, region: Region) {
   const scale = region === 'vn' ? 1 : 100; // VND has no cents
   return Math.round((s.amount * scale * s.rate * s.months) / 1200) / scale;
+}
+
+// interest for the days really held, at a yearly rate (an early close)
+export function interestForDays(amount: number, rate: number, from: string, to: string, region: Region) {
+  const scale = region === 'vn' ? 1 : 100;
+  return Math.round((amount * scale * rate * Math.max(0, differenceInCalendarDays(parseISO(to), parseISO(from)))) / 36500) / scale;
 }
 
 export const formatMoney = (n: number, region: Region) =>
