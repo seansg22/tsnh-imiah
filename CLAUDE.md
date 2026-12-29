@@ -60,7 +60,7 @@ Rules for both:
 
 ## Mom sub app
 
-The Mom pages (`mom` = Overall, `expense`, `assets`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar is `momTabs` in `BottomNav` (4 columns). Colors: see `Sub app theme colors` above. All three are `SoonScreen` placeholders. Plan: Assets holds bank, savings, stock and cards; Overall subtracts card debt.
+The Mom pages (`mom` = Overall, `expense`, `bank`, `stock`, `momai`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar in `BottomNav` has 4 columns: Overall, a Wallet dropdown (`walletOptions`: Expense, Banks, Stocks), AI Chat and IMIAH. Colors: see `Sub app theme colors` above. All pages are `SoonScreen` placeholders. Plan: Bank holds bank accounts, savings and cards; Overall subtracts card debt.
 
 ## Dad sub app
 

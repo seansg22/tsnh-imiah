@@ -1,4 +1,4 @@
-import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet } from 'lucide-react';
+import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet, Landmark, MessageCircle } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -34,11 +34,16 @@ const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'today',    icon: Home,            label: 'nav.imiah'       },
 ];
 
-const momTabs: typeof dadTabs = [
-  { page: 'mom',      icon: LayoutDashboard, label: 'nav.dadOverall'  },
-  { page: 'expense',  icon: Receipt,         label: 'nav.momExpense'  },
-  { page: 'assets',   icon: Wallet,          label: 'nav.momAssets'   },
-  { page: 'today',    icon: Home,            label: 'nav.imiah'       },
+// Mom bar: Overall, the Wallet dropdown, then these two
+const momOverall: (typeof dadTabs)[number] = { page: 'mom', icon: LayoutDashboard, label: 'nav.dadOverall' };
+const momEndTabs: typeof dadTabs = [
+  { page: 'momai', icon: MessageCircle, label: 'nav.momAi' },
+  { page: 'today', icon: Home,          label: 'nav.imiah' },
+];
+const walletOptions: typeof dadTabs = [
+  { page: 'expense', icon: Receipt,    label: 'nav.momExpense' },
+  { page: 'bank', icon: Landmark,  label: 'nav.momBank' },
+  { page: 'stock',   icon: TrendingUp, label: 'nav.momStock'   },
 ];
 
 const tab = (active: boolean) =>
@@ -55,7 +60,8 @@ export function BottomNav() {
   const homeMenuRef = useRef<HTMLDivElement>(null);
 
   const isProgressActive = state.currentPage === 'milestones' || state.currentPage === 'growth' || state.currentPage === 'fooddiary' || state.currentPage === 'sleep' || state.currentPage === 'babyprofile' || state.currentPage === 'wonderweek';
-  const subTabs = isDadPage(state.currentPage) ? dadTabs : isMomPage(state.currentPage) ? momTabs : null;
+  const isDad = isDadPage(state.currentPage);
+  const isMom = isMomPage(state.currentPage);
   const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'new';
   const { currentWeek } = useBabyAge(state.babyProfile?.birthDate ?? null);
   const achieved = new Set(state.achievedMilestones);
@@ -90,6 +96,47 @@ export function BottomNav() {
     dispatch({ type: 'SET_PAGE', payload: page });
   }
 
+  const tabButton = ({ page, icon: Icon, label }: (typeof dadTabs)[number], cls = tab) => {
+    const active = state.currentPage === page;
+    return (
+      <button key={page} onClick={() => navigate(page)} className={cls(active)}>
+        <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
+        <span>{t(label)}</span>
+      </button>
+    );
+  };
+  // Mom tabs: the active one is a solid pill
+  const momTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(false));
+
+  // only one of Explore / Wallet is on screen at a time, so they share the open state
+  const dropdown = (options: typeof dadTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab) => (
+    <div ref={homeMenuRef} className="relative h-full">
+      {showHome && (
+        <div className="popup-appear absolute bottom-full mb-4 left-0 flex flex-col items-center gap-1 bg-surface border border-peachLight rounded-2xl shadow-lg py-2 px-1 min-w-[140px]">
+          {options.map(({ page, icon: Icon, label }) => {
+            const isActive = state.currentPage === page;
+            return (
+              <button
+                key={page}
+                onClick={() => navigate(page)}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  isActive ? 'text-peachDark bg-peachLight/40' : 'text-textMuted hover:text-peachDark'
+                }`}
+              >
+                <Icon size={18} strokeWidth={isActive ? 2.5 : 1.8} />
+                <span>{t(label)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button onClick={() => setShowHome(v => !v)} className={cls(active)}>
+        <TabIcon size={20} strokeWidth={active ? 2.5 : 1.8} />
+        <span>{t(tabLabel)}</span>
+      </button>
+    </div>
+  );
+
   return (
     <>
     <style>{`
@@ -117,45 +164,14 @@ export function BottomNav() {
       <div className="relative">
         {/* Nav bar */}
         <div className="relative bg-cream border border-peachLight rounded-full shadow-[0_12px_32px_rgb(var(--c-navShadow)/0.32)] grid grid-cols-4 h-14 p-1.5">
-          {subTabs ? subTabs.map(({ page, icon: Icon, label }) => {
-            const active = state.currentPage === page;
-            return (
-              <button key={page} onClick={() => navigate(page)} className={subTabs === momTabs && active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(active)}>
-                <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
-                <span>{t(label)}</span>
-              </button>
-            );
-          }) : <>
+          {isDad ? dadTabs.map(item => tabButton(item)) : isMom ? <>
+            {tabButton(momOverall, momTab)}
+            {dropdown(walletOptions, Wallet, 'nav.momWallet', walletOptions.some(o => o.page === state.currentPage), momTab)}
+            {momEndTabs.map(item => tabButton(item, momTab))}
+          </> : <>
           {/* Left: Home + Progress */}
           <div className="contents">
-            <div ref={homeMenuRef} className="relative h-full">
-              {showHome && (
-                <div className="popup-appear absolute bottom-full mb-4 left-0 flex flex-col items-center gap-1 bg-white border border-peachLight rounded-2xl shadow-lg py-2 px-1 min-w-[140px]">
-                  {homeOptions.map(({ page, icon: Icon, label }) => {
-                    const isActive = state.currentPage === page;
-                    return (
-                      <button
-                        key={page}
-                        onClick={() => navigate(page)}
-                        className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                          isActive ? 'text-peachDark bg-peachLight/40' : 'text-textMuted hover:text-peachDark'
-                        }`}
-                      >
-                        <Icon size={18} strokeWidth={isActive ? 2.5 : 1.8} />
-                        <span>{t(label)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                onClick={() => setShowHome(v => !v)}
-                className={tab(isHomeActive)}
-              >
-                <Compass size={20} strokeWidth={isHomeActive ? 2.5 : 1.8} />
-                <span>{t('nav.explore')}</span>
-              </button>
-            </div>
+            {dropdown(homeOptions, Compass, 'nav.explore', isHomeActive)}
 
             <div ref={menuRef} className="relative h-full">
               {showProgress && (
