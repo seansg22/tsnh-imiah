@@ -60,7 +60,7 @@ Rules for both:
 
 ## Mom sub app
 
-The Mom pages (`mom` = Overall, `expense`, `bank`, `stock`, `momai`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar in `BottomNav` has 4 columns: Overall, a Wallet dropdown (`walletOptions`: Expense, Banks, Stocks), AI Chat and IMIAH. Colors: see `Sub app theme colors` above. All pages are `SoonScreen` placeholders. Plan: Bank holds bank accounts, savings and cards; Overall subtracts card debt.
+The Mom pages (`mom` = Overall, `expense`, `bank`, `stock`, `momai`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar in `BottomNav` has 4 columns: Overall, a Wallet dropdown (`walletOptions`: Expense, Banks, Stocks), AI Chat and IMIAH. Colors: see `Sub app theme colors` above. Bank (`src/screens/Mom/BankScreen.tsx`) holds bank accounts with two actions, Deposit and Move to saving (rate, period, split into equal parts, taken from the account balance; a saving can be closed early with the interest received), saved in `localStorage` key `mom-bank-accounts` (logic in `src/lib/momBank.ts`, bank list in `src/data/banks.ts`, logos in `public/banks/`); the `Changing saved data` rules apply. The account history is hidden in the UI only (`SHOW_HISTORY = false` in `BankScreen.tsx`): keep it working, so every new action that moves money must still be saved and added to the history list. The other pages are `SoonScreen` placeholders. Plan: Bank also holds cards; Overall subtracts card debt.
 
 ## Dad sub app
 
