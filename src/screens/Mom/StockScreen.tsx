@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
-import { Check, ChevronDown, Circle, Plus, Search, Square, Trash2 } from 'lucide-react';
+import { Send, Check, ChevronDown, Circle, Plus, Search, Square, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
+import { priceString, useDayPrice } from './dayPrice';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/dadFood';
 import { record } from '../../lib/history';
 import { BANKS, glowOf } from '../../data/banks';
 import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { balance, formatMoney, loadAccounts, parseAmount, plain, postDue } from '../../lib/momBank';
-import { getPrices, historyOf, loadHoldings, loadLots, priceOn, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
+import { getPrices, historyOf, loadHoldings, loadLots, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
@@ -87,29 +88,16 @@ export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: P
   );
 }
 
-// the price of a day, to pre-fill a price box. undefined while loading, never another stock's or day's
-function useDayPrice(market: Market | undefined, symbol: string | undefined, date: string) {
-  const [got, setGot] = useState<{ key: string; price: number }>();
-  const key = `${market}:${symbol}:${date}`;
-  useEffect(() => {
-    if (!market || !symbol) return;
-    // a few days back: there is no price on a weekend
-    getPrices(market, symbol, format(subDays(parseISO(date), 10), 'yyyy-MM-dd'), date)
-      .then(prices => setGot({ key, price: priceOn(prices, date) }));
-  }, [market, symbol, date, key]);
-  return got?.key === key ? got.price : undefined;
-}
-
-const priceString = (price: number | undefined, market?: Market) =>
-  price === undefined ? '' : market === 'hose' ? String(price) : price.toFixed(2);
 const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
-function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
+function ModeToggle({ mode, onChange, sharesKey = 'stock.byShares' }: { mode: Mode; onChange: (m: Mode) => void; sharesKey?: 'stock.byShares' | 'rsu.byCount' }) {
   const { t } = useLang();
-  return <Chips title={t('stock.inputBy')} cols="grid-cols-2" value={mode} onChange={onChange} options={[['shares', t('stock.byShares')], ['money', t('stock.byMoney')]]} />;
+  return <Chips title={t('stock.inputBy')} cols="grid-cols-2" value={mode} onChange={onChange} options={[['shares', t(sharesKey)], ['money', t('stock.byMoney')]]} />;
 }
 
 // the accounts money can move through: VN banks for HOSE, Singapore banks for the US markets
+const OTHER = 'other'; // sale money kept outside the app: no account gets it
+
 function useAccount(market: Market | undefined, pickOnly = true) {
   const [chosen, setChosen] = useState<string>();
   const [lots] = useState(loadHoldings);
@@ -123,11 +111,11 @@ function useAccount(market: Market | undefined, pickOnly = true) {
   }) : [];
   // the only one is picked already, when pickOnly
   const account = accounts.find(a => a.id === chosen) ?? (pickOnly && accounts.length === 1 ? accounts[0] : undefined);
-  return { region, accounts, account, setChosen } as const;
+  return { region, accounts, account, setChosen, outside: chosen === OTHER } as const;
 }
 
 // collapsed to the chosen account; a tap shows them all
-function AccountSelect({ region, accounts, account, setChosen }: ReturnType<typeof useAccount>) {
+function AccountSelect({ region, accounts, account, setChosen, outside, allowOther }: ReturnType<typeof useAccount> & { allowOther?: boolean }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const row = 'w-full min-h-[60px] flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 text-left active:scale-[0.98] transition';
@@ -140,15 +128,26 @@ function AccountSelect({ region, accounts, account, setChosen }: ReturnType<type
       </span>
     </>
   );
+  const other = (
+    <>
+      <span className="size-10 shrink-0 rounded-full bg-peachLight flex items-center justify-center text-app-text">
+        <Send size={18} strokeWidth={2.4} />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-extrabold text-app-text">{t('bank.other')}</span>
+        <span className="block text-xs text-textMuted">{t('bank.otherHint')}</span>
+      </span>
+    </>
+  );
   return (
     <div role="group" aria-label={t('stock.account')}>
       <span className={label}>{t('stock.account')}</span>
-      {accounts.length === 0 ? (
+      {accounts.length === 0 && !allowOther ? (
         <span role="alert" className="block text-xs font-bold text-red-500">{t(region === 'vn' ? 'stock.noVnAccount' : 'stock.noSgAccount')}</span>
       ) : (
         <>
           <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} style={account && glowOf(account.bankId)} className={`${row} border-peachLight`}>
-            {account ? content(account) : <span className="flex-1 text-sm text-textMuted">{t('stock.pickAccount')}</span>}
+            {account ? content(account) : outside ? other : <span className="flex-1 text-sm text-textMuted">{t('stock.pickAccount')}</span>}
             <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
           {open && (
@@ -159,6 +158,12 @@ function AccountSelect({ region, accounts, account, setChosen }: ReturnType<type
                   {account?.id === a.id && <Check size={18} strokeWidth={3} className="shrink-0 text-peachDark" />}
                 </button>
               ))}
+              {allowOther && (
+                <button type="button" aria-pressed={outside} onClick={() => { setChosen(OTHER); setOpen(false); }} className={`${row} ${outside ? 'border-peachDark' : 'border-peachLight opacity-70'}`}>
+                  {other}
+                  {outside && <Check size={18} strokeWidth={3} className="shrink-0 text-peachDark" />}
+                </button>
+              )}
             </div>
           )}
         </>
@@ -243,19 +248,21 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
 }
 
 // an RSU grant is passed as a lot with price 1 and amount = shares
-export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
+// ownedAt: for pooled RSUs, how many shares can be sold on a date
+export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?: (date: string) => number; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
   const { t } = useLang();
   const [mode, setMode] = useState<Mode>('shares');
   const [typed, setTyped] = useState<string | null>(null); // shares or money; null in shares mode: all of them
   const [typedPrice, setTypedPrice] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [tried, setTried] = useState(false);
+  const sharesKey = ownedAt ? 'rsu.count' : 'stock.shares'; // ownedAt is only given for RSUs
   const region = lot.market === 'hose' ? 'vn' : 'sg';
   const currency = region === 'vn' ? 'VND' : 'USD';
 
   const buyDayPrice = useDayPrice(lot.market, lot.symbol, lot.date);
   const buyPrice = lot.price ?? buyDayPrice;
-  const owned = buyPrice ? lot.amount / buyPrice : undefined;
+  const owned = ownedAt ? ownedAt(date) : buyPrice ? lot.amount / buyPrice : undefined;
   const dayPrice = useDayPrice(lot.market, lot.symbol, date);
   const priceText = typedPrice ?? priceString(dayPrice, lot.market);
   const price = parseAmount(priceText, region);
@@ -271,22 +278,22 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
   const received = lot.market === 'hose' ? shares && price && Math.round(shares * price) : parseAmount(sgdText, 'sg');
   const error = tooMany ? 'stock.tooMany' // shown right away, not only on save
     : !tried ? null
-    : !shares ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
+    : !shares ? (mode === 'money' ? 'bank.needAmount' : ownedAt ? 'rsu.needCount' : 'stock.needShares')
     : !price ? 'stock.needPrice'
     : badDate ? 'stock.badSellDate'
-    : !bank.account ? 'stock.needAccount'
-    : !received ? 'stock.needSgd'
+    : !bank.account && !bank.outside ? 'stock.needAccount'
+    : !bank.outside && !received ? 'stock.needSgd'
     : null;
 
   function save() {
     setTried(true);
-    if (!shares || !owned || !price || tooMany || badDate || !bank.account || !received) return;
+    if (!shares || !owned || !price || tooMany || badDate || (!bank.outside && (!bank.account || !received))) return;
     // within a rounding of everything counts as everything, so no crumb is left open
-    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price, accountId: bank.account.id, received });
+    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price, ...(bank.account && { accountId: bank.account.id, received: received || undefined }) });
   }
 
   return (
-    <FullPageForm title={`${t('stock.sell')} ${lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.sell')}</button>}>
+    <FullPageForm title={`${t('stock.sell')} ${ownedAt ? 'RSU' : lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.sell')}</button>}>
       <div className="space-y-3">
         <div className={`flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
           <span className="flex-1 min-w-0">
@@ -302,15 +309,15 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
-        <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />
-        <BigInput title={mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
+        <ModeToggle mode={mode} sharesKey={ownedAt && 'rsu.byCount'} onChange={m => { setMode(m); setTyped(null); }} />
+        <BigInput title={mode === 'shares' ? t(sharesKey) : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
         <label className="block">
           <span className={label}>{t('stock.price')} ({currency})</span>
           <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
-        {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
-        <AccountSelect {...bank} />
-        {lot.market !== 'hose' && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
+        {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : sharesKey)} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
+        <AccountSelect {...bank} allowOther />
+        {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>

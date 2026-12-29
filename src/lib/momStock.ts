@@ -131,7 +131,8 @@ export const stockMoney = (n: number, market: Market) =>
     : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // RSU: shares given by the company, no money paid. date: the vest day, the shares are locked before it.
-export interface Rsu { id: string; market: Market; symbol: string; shares: number; date: string; sold?: Sold }
+// price: per share on the vest day; not set (old entries, or left as suggested) means that day's price from the API
+export interface Rsu { id: string; market: Market; symbol: string; shares: number; date: string; price?: number; sold?: Sold }
 export const RSU_KEY = 'mom-rsu';
 
 export function loadRsus(): Rsu[] {
@@ -143,6 +144,8 @@ export function loadRsus(): Rsu[] {
   }
 }
 
+export const vestPriceOf = (rsu: Rsu, prices: Price[]) => rsu.price ?? priceOn(prices, rsu.date);
+
 export const isVested = (rsu: Rsu, today: string) => rsu.date <= today;
 
 // sells a part (0..1] of a vested grant; like sellLot, the rest keeps the id and stays open
@@ -150,6 +153,46 @@ export function sellRsu(rsu: Rsu, part: number, sold: Sold, newId: string): Rsu[
   if (part >= 1) return [{ ...rsu, sold }];
   const out = Math.round(rsu.shares * part * 10_000) / 10_000;
   return [{ ...rsu, shares: Math.round((rsu.shares - out) * 10_000) / 10_000 }, { ...rsu, id: newId, shares: out, sold }];
+}
+
+// sells shares out of all the open grants of one stock vested by the sale date, oldest vest first.
+// The money received is split by shares; the last piece takes the rounding remainder.
+export function sellRsus(list: Rsu[], market: Market, symbol: string, shares: number, sold: Sold, newId: () => string): Rsu[] {
+  const pool = list
+    .filter(r => !r.sold && r.market === market && r.symbol === symbol && r.date <= sold.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const scale = market === 'hose' ? 1 : 100; // VND has no cents
+  let left = shares;
+  let money = sold.received;
+  const out = new Map<string, Rsu[]>();
+  for (const r of pool) {
+    if (left < 0.0001) break;
+    const take = left >= r.shares - 0.0001 ? r.shares : left;
+    left -= take;
+    const last = left < 0.0001;
+    const received = money === undefined ? undefined
+      : last ? Math.round(money * scale) / scale
+      : Math.round((sold.received! * take / shares) * scale) / scale;
+    if (money !== undefined) money -= received!;
+    out.set(r.id, sellRsu(r, take / r.shares, { ...sold, received }, newId()));
+  }
+  return list.flatMap(r => out.get(r.id) ?? [r]);
+}
+
+// the RSU history, newest first: every vest with its full count (parts sold later included) and every
+// sale (it may take shares from several vests)
+export function rsuHistory(list: Rsu[], today: string) {
+  const rows = new Map<string, { key: string; date: string; sell: boolean; rsus: Rsu[] }>();
+  const add = (key: string, date: string, sell: boolean, r: Rsu) => {
+    const row = rows.get(key);
+    if (row) row.rsus.push(r);
+    else rows.set(key, { key, date, sell, rsus: [r] });
+  };
+  for (const r of list) {
+    if (isVested(r, today)) add(`vest|${r.market}|${r.symbol}|${r.date}|${r.price}`, r.date, false, r);
+    if (r.sold) add(`sell|${r.market}|${r.symbol}|${r.sold.date}|${r.sold.price}|${r.sold.accountId}`, r.sold.date, true, r);
+  }
+  return [...rows.values()].sort((a, b) => b.date.localeCompare(a.date) || Number(b.sell) - Number(a.sell));
 }
 
 // everything that can move bank money: bought lots and sold RSUs

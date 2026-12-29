@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow } from './momStock';
+import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, rsuHistory } from './momStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -79,4 +79,28 @@ describe('momStock', () => {
     expect(long).toHaveLength(10);
     expect(long.slice(-2)).toEqual(short);
   });
+});
+
+it('sellRsus: takes the oldest vested grants first and splits the money', () => {
+  const grant = (id: string, date: string) => ({ id, date, market: 'nyse' as const, symbol: 'SE', shares: 10 });
+  const list = [grant('b', '2026-02-01'), grant('a', '2026-01-01'), grant('later', '2027-01-01')];
+  let n = 0;
+  const out = sellRsus(list, 'nyse', 'SE', 15, { date: '2026-03-01', price: 100, accountId: 'x', received: 2000 }, () => `new${n++}`);
+  expect(out.map(r => [r.id, r.shares, r.sold?.received])).toEqual([
+    ['b', 5, undefined], ['new1', 5, 666.67], ['a', 10, 1333.33], ['later', 10, undefined],
+  ]);
+});
+
+it('vestPriceOf: old entries use the price of the vest day, a typed price wins', () => {
+  const old = { id: '1', market: 'nyse' as const, symbol: 'SE', shares: 10, date: '2026-01-05' };
+  expect(vestPriceOf(old, prices)).toBe(120);
+  expect(vestPriceOf({ ...old, price: 90 }, prices)).toBe(90);
+  expect(vestPriceOf({ ...old, price: undefined }, prices)).toBe(120);
+});
+
+it('rsuHistory: a vest keeps its full count after a part is sold', () => {
+  const old = { id: '1', market: 'nyse' as const, symbol: 'SE', shares: 28, date: '2026-01-05' };
+  const part = { ...old, id: '2', shares: 12, sold: { date: '2026-02-01', price: 100 } };
+  const rows = rsuHistory([old, part, { ...old, id: '3', date: '2027-01-01' }], '2026-12-29');
+  expect(rows.map(r => [r.sell, r.date, r.rsus.reduce((n, x) => n + x.shares, 0)])).toEqual([[true, '2026-02-01', 12], [false, '2026-01-05', 40]]);
 });
