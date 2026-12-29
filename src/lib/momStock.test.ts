@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPrices, priceOn, resultOf, searchStocks, type Lot, type StockRow } from './momStock';
+import { getPrices, priceOn, resultOf, searchStocks, sellLot, type Lot, type StockRow } from './momStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -38,6 +38,18 @@ describe('momStock', () => {
     expect(searchStocks(rows, 'giao duc').map(r => r[0])).toEqual(['EBS', 'DAD']);
     expect(searchStocks(rows, 'giáo dục')).toHaveLength(2);
     expect(searchStocks(rows, 'dtpt').map(r => r[0])).toEqual(['DAD']);
+  });
+
+  it('uses the typed buy price, and the day price for a lot saved without one', () => {
+    expect(resultOf({ ...lot, price: 80 }, prices)).toMatchObject({ buyPrice: 80, shares: 12.5, value: 1500 });
+    expect(resultOf(lot, prices).buyPrice).toBe(100);
+    expect(resultOf({} as Lot, prices).buyPrice).toBe(100);
+  });
+
+  it('splits a lot on a part sale and keeps the money paid', () => {
+    const sold = { date: '2026-01-05', price: 120 };
+    expect(sellLot(lot, 1, sold, '2')).toEqual([{ ...lot, sold }]);
+    expect(sellLot(lot, 0.3, sold, '2')).toEqual([{ ...lot, amount: 700 }, { ...lot, id: '2', amount: 300, sold }]);
   });
 
   it('mocks one price per day, the same whatever the range', async () => {

@@ -2,9 +2,9 @@ import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
 import { formatMoney, plain } from './momBank';
 
 export type Market = 'hose' | 'nasdaq' | 'nyse'; // hose is in VND, the others in USD
-// one buy. Only what the user typed is saved: the buy price and the shares come from the price API,
-// so lots bought on mock prices correct themselves when the real API is plugged in.
-export interface Lot { id: string; market: Market; symbol: string; amount: number; date: string; sold?: { date: string; price: number } } // price: per share
+// one buy. amount: money paid. price: paid per share; not set (old lots, or a buy by money with the
+// price left as suggested) means that day's price from the API. Shares are always amount / price.
+export interface Lot { id: string; market: Market; symbol: string; amount: number; date: string; price?: number; sold?: { date: string; price: number } } // sold.price: per share
 export interface Price { date: string; price: number } // one per day, oldest first
 
 export const STOCK_KEY = 'mom-stocks';
@@ -39,12 +39,20 @@ export const priceOn = (prices: Price[], date: string) =>
 
 // shares are fractional: the user buys by money. A sold lot is valued at its sell price.
 export function resultOf(lot: Lot, prices: Price[]) {
-  const buyPrice = priceOn(prices, lot.date);
+  const buyPrice = lot.price ?? priceOn(prices, lot.date);
   const shares = lot.amount / buyPrice;
   const price = lot.sold?.price ?? prices[prices.length - 1].price;
   const value = shares * price;
   const profit = value - lot.amount;
   return { buyPrice, shares, price, value, profit, percent: (profit / lot.amount) * 100 };
+}
+
+// sells a part (0..1] of a lot. A part sale splits it: the rest keeps the id and stays open,
+// the sold part is a new lot. The money paid is split the same way, so the buy price does not change.
+export function sellLot(lot: Lot, part: number, sold: NonNullable<Lot['sold']>, newId: string): Lot[] {
+  if (part >= 1) return [{ ...lot, sold }];
+  const amount = Math.round(lot.amount * part * 100) / 100;
+  return [{ ...lot, amount: Math.round((lot.amount - amount) * 100) / 100 }, { ...lot, id: newId, amount, sold }];
 }
 
 export type StockRow = [symbol: string, name: string];

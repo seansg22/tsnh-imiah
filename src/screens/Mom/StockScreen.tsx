@@ -9,7 +9,7 @@ import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/dadFood';
 import { parseAmount, plain } from '../../lib/momBank';
-import { getPrices, loadLots, resultOf, searchStocks, STOCK_KEY, stockMoney, type Lot, type Market, type Price, type StockRow } from '../../lib/momStock';
+import { getPrices, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, type Lot, type Market, type Price, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
@@ -18,6 +18,7 @@ const label = 'block mb-1 text-sm font-extrabold text-app-text';
 const today = () => dateValue(new Date().toISOString());
 
 type Stocks = Record<Market, StockRow[]>;
+type Mode = 'shares' | 'money';
 interface Pick { market: Market; symbol: string; name: string }
 
 // the first match of the search text in the accent color
@@ -77,20 +78,68 @@ function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: Pick) =>
   );
 }
 
+// the price of a day, to pre-fill a price box. undefined while loading, never another stock's or day's
+function useDayPrice(market: Market | undefined, symbol: string | undefined, date: string) {
+  const [got, setGot] = useState<{ key: string; price: number }>();
+  const key = `${market}:${symbol}:${date}`;
+  useEffect(() => {
+    if (!market || !symbol) return;
+    // a few days back: there is no price on a weekend
+    getPrices(market, symbol, format(subDays(parseISO(date), 10), 'yyyy-MM-dd'), date)
+      .then(prices => setGot({ key, price: priceOn(prices, date) }));
+  }, [market, symbol, date, key]);
+  return got?.key === key ? got.price : undefined;
+}
+
+const priceString = (price: number | undefined, market?: Market) =>
+  price === undefined ? '' : market === 'hose' ? String(price) : price.toFixed(2);
+const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
+
+function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
+  const { t } = useLang();
+  return (
+    <div>
+      <span className={label}>{t('stock.inputBy')}</span>
+      <div className="flex gap-2">
+      {(['shares', 'money'] as const).map(m => (
+        <button key={m} type="button" aria-pressed={mode === m} onClick={() => onChange(m)} className={`flex-1 h-[34px] rounded-full border text-sm font-extrabold ${mode === m ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight text-textMuted'}`}>
+          {t(m === 'shares' ? 'stock.byShares' : 'stock.byMoney')}
+        </button>
+      ))}
+      </div>
+    </div>
+  );
+}
+
 function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () => void }) {
   const { t } = useLang();
   const [pick, setPick] = useState<Pick>();
-  const [text, setText] = useState('');
+  const [mode, setMode] = useState<Mode>('shares');
+  const [text, setText] = useState(''); // shares or money, by mode
+  const [typedPrice, setTypedPrice] = useState<string | null>(null); // null: not touched, show the suggestion
   const [date, setDate] = useState(today);
   const [tried, setTried] = useState(false);
   const region = !pick || pick.market === 'hose' ? 'vn' : 'sg'; // 'sg' is the format with cents
-  const amount = parseAmount(text, region);
-  const error = !tried ? null : !pick ? 'stock.needStock' : !amount ? 'bank.needAmount' : date > today() ? 'stock.badDate' : null;
+  const currency = region === 'vn' ? 'VND' : 'USD';
+
+  const dayPrice = useDayPrice(pick?.market, pick?.symbol, date);
+  const priceText = typedPrice ?? priceString(dayPrice, pick?.market);
+  const price = parseAmount(priceText, region);
+  const input = parseAmount(text, region);
+  const amount = mode === 'money' ? input : input && price ? Math.round(input * price * 100) / 100 : null;
+  const error = !tried ? null
+    : !pick ? 'stock.needStock'
+    : !input ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
+    : !price ? 'stock.needPrice'
+    : date > today() ? 'stock.badDate'
+    : null;
 
   function save() {
     setTried(true);
-    if (!pick || !amount || date > today()) return;
-    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date });
+    if (!pick || !amount || !price || date > today()) return;
+    // by money with the price untouched: no price saved, so it follows the price API
+    const own = mode === 'shares' || typedPrice !== null;
+    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date, price: own ? price : undefined });
   }
 
   return (
@@ -98,70 +147,120 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
       <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
         <div>
           <span className={label}>{t('stock.stock')}</span>
-          <StockSelect value={pick} onChange={setPick} />
+          <StockSelect value={pick} onChange={p => { setPick(p); setTypedPrice(null); }} />
         </div>
-        <label className="block">
-          <span className={label}>{t('bank.amount')}{pick && ` (${region === 'vn' ? 'VND' : 'USD'})`}</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          {/* the parsed number, so a slip of a zero is easy to see */}
-          {pick && amount && <span className="block mt-1 text-sm font-bold text-peachDark">{stockMoney(amount, pick.market)}</span>}
-        </label>
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
+        <ModeToggle mode={mode} onChange={m => { setMode(m); setText(''); }} />
+        <label className="block">
+          <span className={label}>{mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`}</span>
+          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+        </label>
+        <label className="block">
+          <span className={label}>{t('stock.price')} ({currency})</span>
+          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+        </label>
+        {/* the other side of the sum, so a slip of a zero is easy to see */}
+        {pick && amount && price && (
+          <div className="flex justify-between text-sm font-bold">
+            <span className="text-textMuted">{t(mode === 'shares' ? 'stock.total' : 'stock.shares')}</span>
+            <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)}</span>
+          </div>
+        )}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
 }
 
-function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (sold: NonNullable<Lot['sold']>) => void; onClose: () => void }) {
+function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: NonNullable<Lot['sold']>) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [text, setText] = useState('');
+  const [mode, setMode] = useState<Mode>('shares');
+  const [typed, setTyped] = useState<string | null>(null); // shares or money; null in shares mode: all of them
+  const [typedPrice, setTypedPrice] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [tried, setTried] = useState(false);
-  const price = parseAmount(text, lot.market === 'hose' ? 'vn' : 'sg');
+  const region = lot.market === 'hose' ? 'vn' : 'sg';
+  const currency = region === 'vn' ? 'VND' : 'USD';
+
+  const buyDayPrice = useDayPrice(lot.market, lot.symbol, lot.date);
+  const buyPrice = lot.price ?? buyDayPrice;
+  const owned = buyPrice ? lot.amount / buyPrice : undefined;
+  const dayPrice = useDayPrice(lot.market, lot.symbol, date);
+  const priceText = typedPrice ?? priceString(dayPrice, lot.market);
+  const price = parseAmount(priceText, region);
+
+  const all = mode === 'shares' && typed === null;
+  const text = all ? (owned ? String(Math.round(owned * 10_000) / 10_000) : '') : typed ?? '';
+  const input = parseAmount(text, region);
+  const shares = all ? owned : mode === 'shares' ? input : input && price ? input / price : null;
+  const tooMany = !!shares && !!owned && shares > owned + 0.0001;
   const badDate = date < lot.date || date > today();
-  const error = !tried ? null : !price ? 'stock.needPrice' : badDate ? 'stock.badSellDate' : null;
+  const error = tooMany ? 'stock.tooMany' // shown right away, not only on save
+    : !tried ? null
+    : !shares ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
+    : !price ? 'stock.needPrice'
+    : badDate ? 'stock.badSellDate'
+    : null;
 
   function save() {
     setTried(true);
-    if (price && !badDate) onSave({ date, price });
+    if (!shares || !owned || !price || tooMany || badDate) return;
+    // within a rounding of everything counts as everything, so no crumb is left open
+    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price });
   }
 
   return (
     <FullPageForm title={`${t('stock.sell')} ${lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
       <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
-        <label className="block">
-          <span className={label}>{t('stock.price')} ({lot.market === 'hose' ? 'VND' : 'USD'})</span>
-          <input autoFocus inputMode={lot.market === 'hose' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          {price && <span className="block mt-1 text-sm font-bold text-peachDark">{stockMoney(price, lot.market)}</span>}
-        </label>
+        <div className="flex justify-between text-sm font-bold">
+          <span className="text-textMuted">{t('stock.owned')}</span>
+          <span className="tabular-nums text-app-text">{owned ? shareCount(owned) : ''}</span>
+        </div>
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
+        <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />
+        <label className="block">
+          <span className={label}>{mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`}</span>
+          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+        </label>
+        <label className="block">
+          <span className={label}>{t('stock.price')} ({currency})</span>
+          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+        </label>
+        {shares && price && !tooMany && (
+          <div className="flex justify-between text-sm font-bold">
+            <span className="text-textMuted">{t(mode === 'shares' ? 'stock.total' : 'stock.shares')}</span>
+            <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)}</span>
+          </div>
+        )}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
 }
 
-// price line; the dot is the buy day, the dashed line is the buy price
-function Chart({ prices, buyDate, buyPrice, up }: { prices: Price[]; buyDate: string; buyPrice: number; up: boolean }) {
+// price line; the buy day has a vertical line, a dot at the price paid and a label
+function Chart({ prices, buyDate, buyPrice, up, label: text }: { prices: Price[]; buyDate: string; buyPrice: number; up: boolean; label: string }) {
   const values = [...prices.map(p => p.price), buyPrice];
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
-  const x = (i: number) => 4 + (i / Math.max(1, prices.length - 1)) * 312;
-  const y = (v: number) => 4 + (1 - (v - min) / span) * 72;
+  const x = (i: number) => 5 + (i / Math.max(1, prices.length - 1)) * 310;
+  const y = (v: number) => 24 + (1 - (v - min) / span) * 70; // the top is kept free for the label
   const buy = Math.max(0, prices.findLastIndex(p => p.date <= buyDate));
 
   return (
-    <svg viewBox="0 0 320 80" role="img" aria-label="price chart" className={`mt-2 w-full ${up ? 'text-peachDark' : 'text-red-500'}`}>
-      <line x1="4" x2="316" y1={y(buyPrice)} y2={y(buyPrice)} stroke="currentColor" strokeDasharray="4 4" opacity="0.4" />
+    <svg viewBox="0 0 320 100" role="img" aria-label={text} className={`mt-2 w-full ${up ? 'text-peachDark' : 'text-red-500'}`}>
+      <line x1="5" x2="315" y1={y(buyPrice)} y2={y(buyPrice)} stroke="currentColor" strokeDasharray="4 4" opacity="0.4" />
+      <line x1={x(buy)} x2={x(buy)} y1="16" y2="96" className="stroke-textMuted" strokeDasharray="2 3" />
       <polyline points={prices.map((p, i) => `${x(i)},${y(p.price)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={x(buy)} cy={y(buyPrice)} r="3.5" fill="currentColor" />
+      <circle cx={x(buy)} cy={y(buyPrice)} r="4.5" className="fill-surface stroke-app-text" strokeWidth="2" />
+      {/* grows toward the middle, so it is never cut at an edge */}
+      <text x={x(buy)} y="11" textAnchor={x(buy) < 110 ? 'start' : x(buy) > 210 ? 'end' : 'middle'} className="fill-app-text text-[11px] font-bold">{text}</text>
     </svg>
   );
 }
@@ -205,7 +304,7 @@ function LotCard({ lot, onSell, onDelete }: { lot: Lot; onSell: () => void; onDe
           <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
             {up ? '+' : '-'}{stockMoney(Math.abs(r.profit), lot.market)} ({up ? '+' : ''}{r.percent.toFixed(2)}%)
           </p>
-          <Chart prices={prices} buyDate={lot.date} buyPrice={r.buyPrice} up={up} />
+          <Chart prices={prices} buyDate={lot.date} buyPrice={r.buyPrice} up={up} label={`${t('stock.bought')} ${day(lot.date)} · ${stockMoney(r.buyPrice, lot.market)}`} />
           <div className="mt-2 space-y-1">
             {line(t('stock.invested'), stockMoney(lot.amount, lot.market))}
             {line(t('stock.shares'), r.shares.toLocaleString('en-US', { maximumFractionDigits: 4 }))}
@@ -269,7 +368,7 @@ export function StockScreen() {
       )}
       {form === 'buy' && <BuyForm onClose={() => setForm(null)} onSave={lot => update(list => [...list, lot])} />}
       {form && form !== 'buy' && (
-        <SellForm lot={form} onClose={() => setForm(null)} onSave={sold => update(list => list.map(x => (x.id === form.id ? { ...x, sold } : x)))} />
+        <SellForm lot={form} onClose={() => setForm(null)} onSave={(part, sold) => { const id = crypto.randomUUID(); update(list => list.flatMap(x => (x.id === form.id ? sellLot(x, part, sold, id) : [x]))); }} />
       )}
     </>
   );
