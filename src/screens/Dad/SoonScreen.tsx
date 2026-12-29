@@ -1,7 +1,7 @@
 import { useLang } from '../../i18n/langContext';
 import type { UiKey } from '../../i18n/ui';
 
-// ponytail: placeholder for the Dad Overall page, replace with the real screen
+// ponytail: placeholder for unbuilt Dad and Mom pages, replace with the real screens
 export function SoonScreen({ title }: { title: UiKey }) {
   const { t } = useLang();
   return (

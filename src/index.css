@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* palette as r g b, used by tailwind.config.js. The Dad sub app swaps it for a dark gym look (AppShell sets data-theme on <html>). */
+/* palette as r g b, used by tailwind.config.js. The Dad sub app swaps it for a dark gym look and the Mom sub app for a black and lime finance look (AppShell sets data-theme on <html>). */
 :root {
   --c-cream: 255 248 242;
   --c-peach: 255 171 118;
@@ -36,6 +36,23 @@
   --c-navShadow: 0 0 0;
 }
 
+[data-theme='finance'] {
+  --c-cream: 24 26 20;
+  --c-peach: 160 222 60;
+  --c-peachLight: 52 62 28;
+  --c-peachDark: 205 242 80;
+  --c-peachMid: 110 200 40;
+  --c-peachSoft: 92 112 40;
+  --c-pageTop: 30 48 12;
+  --c-pageBottom: 8 9 6;
+  --c-surface: 24 25 20;
+  --c-warm: 38 40 30;
+  --c-appText: 245 247 238;
+  --c-textMuted: 148 153 134;
+  --c-shadow: 0 0 0;
+  --c-navShadow: 0 0 0;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
@@ -43,7 +60,7 @@
 
 body {
   margin: 0;
-  background-color: #F3E8DC; /* bottom color of pageBg */
+  background-color: rgb(var(--c-pageBottom)); /* bottom color of pageBg */
   font-family: 'Nunito', sans-serif;
   -webkit-font-smoothing: antialiased;
 }

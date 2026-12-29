@@ -36,11 +36,31 @@ Users already have data in `localStorage`. When a feature changes the shape of s
 
 ## Page header
 
-Every page, in the IMIAH app and the Dad sub app, uses the same header. Do not add an icon next to the title.
+Every page, in the IMIAH app and the Dad and Mom sub apps, uses the same header. Do not add an icon next to the title.
 
 - Root div: `fade-in` class and `px-4 pt-6` padding.
 - Title: `<h1 className="text-2xl font-extrabold text-app-text">`.
 - Subtitle (optional): `<p className="text-sm text-textMuted mt-1">`.
+
+## Sub app theme colors
+
+`AppShell` sets `data-theme` on `<html>` (so popups portaled to `<body>` get it too). A theme only changes colors, not the component design. The palettes are the CSS variables in `src/index.css`, and `tailwind.config.js` colors read them. The main app keeps the default peach and cream palette.
+
+- **Dad (`data-theme="gym"`):** dark purple. Near-black navy background, magenta to violet gradient, violet accent. Active tab: the default soft pill.
+- **Mom (`data-theme="finance"`):** black and lime. Black background with a dark green glow at the top, lime accent. Active tab: solid lime pill with dark text.
+
+Rules for both:
+
+- Use theme color classes (`bg-surface`, `text-app-text`, `text-textMuted`, `peachDark`, `peachLight`, ...). The `peach*` names are accent roles, not the actual color.
+- Never hardcode hex or `rgba()` in Dad pages, Mom pages or shared components.
+- Never use `bg-white` for cards (use `bg-surface`), or the theme cannot change them.
+- On a solid lime fill (`bg-peach`, `bg-peachDark`) in Mom pages, use dark text (`text-pageBottom`), not white, which is unreadable on lime.
+- For a colored shadow use `rgb(var(--c-peachDark)/0.3)`.
+- When a theme's colors change, update its line above too.
+
+## Mom sub app
+
+The Mom pages (`mom` = Overall, `expense`, `assets`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar is `momTabs` in `BottomNav` (4 columns). Colors: see `Sub app theme colors` above. All three are `SoonScreen` placeholders. Plan: Assets holds bank, savings, stock and cards; Overall subtracts card debt.
 
 ## Dad sub app
 
@@ -48,7 +68,6 @@ The Dad pages (`new` = Overall, `diet`, `workout`) are a sub app inside IMIAH, i
 
 - **Pages:** `isDadPage` in `src/lib/dadPage.ts` lists them. Add a new Dad page there, in the `Page` type, and in the `pages` record in `src/App.tsx`.
 - **Bottom bar:** on a Dad page, `BottomNav` shows `dadTabs` (Overall, Diet, Workout, IMIAH) instead of the normal bar. IMIAH goes back to the `today` page. Add a new Dad tab to `dadTabs`. The bar has 4 columns, so a 5th tab needs a layout change.
-- **Theme:** `AppShell` sets `data-theme="gym"` on `<html>` on Dad pages (so popups portaled to `<body>` get it too). It is a dark purple theme (near-black navy, magenta to violet gradient) and only changes colors, not the component design. The palette is the CSS variables in `src/index.css`, and `tailwind.config.js` colors read them.
-- **Colors:** use theme color classes (`bg-surface`, `text-app-text`, `text-textMuted`, `peachDark`, `peachLight`, ...). Never hardcode hex or `rgba()` in Dad pages or shared components, and never use `bg-white` for cards (use `bg-surface`), or the theme cannot change them. For a colored shadow use `rgb(var(--c-peachDark)/0.3)`.
+- **Theme:** see `Sub app theme colors` above.
 - **Saved data:** the Dad roll history is in `localStorage` key `dad-eat-history`. The `Changing saved data` rules apply.
 - **Placeholders:** Overall is a `SoonScreen` placeholder until built. Diet holds the meal roll (a button opens a full page modal). Workout logs rep counts, finish time (filled in on edit), walking km, weight, height and age per session (several a day are fine) (calories and the "Pick for me" rules in `src/lib/dadWorkout.ts`), saved in `localStorage` key `dad-workout-history`.

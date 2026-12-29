@@ -3,15 +3,16 @@ import { BottomNav } from './BottomNav';
 import { pageBg } from '../shared/cardStyle';
 import { useApp } from '../../context/appStateContext';
 import { isDadPage } from '../../lib/dadPage';
+import { isMomPage } from '../../lib/momPage';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state } = useApp();
-  const dad = isDadPage(state.currentPage);
+  const theme = isDadPage(state.currentPage) ? 'gym' : isMomPage(state.currentPage) ? 'finance' : null;
   // on <html>, not on the div below: popups are portaled to <body> and must get the theme too
   useLayoutEffect(() => {
-    document.documentElement.toggleAttribute('data-theme', dad);
-    if (dad) document.documentElement.dataset.theme = 'gym';
-  }, [dad]);
+    if (theme) document.documentElement.dataset.theme = theme;
+    else document.documentElement.removeAttribute('data-theme');
+  }, [theme]);
 
   return (
     <div

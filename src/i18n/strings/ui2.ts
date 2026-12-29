@@ -39,20 +39,6 @@ export const ui2 = defineStrings(
 
 
     // Mom
-    'mom.tabPain': 'Pain',
-    'mom.tabMove': 'Move',
-    'mom.tabMind': 'Mind',
-    'mom.tabDad': 'Dad',
-    'mom.tabDoctor': 'Doctor',
-    'mom.weekDay': 'Week {weeks}, day {days}',
-    'mom.preview': 'Preview',
-    'mom.today': 'Today',
-    'mom.prevStage': 'Previous stage',
-    'mom.nextStage': 'Next stage',
-    'mom.tapHurt': 'Tap where it hurts',
-    'mom.seeDoctor': 'See a doctor if',
-    'mom.todayMoves': "Today's moves",
-    'mom.doneCount': '{done} / {total} done',
 
     // Food
     'food.title': 'Food',
@@ -99,6 +85,8 @@ export const ui2 = defineStrings(
     'nav.dadWorkout': 'Workout',
     'nav.imiah': 'IMIAH',
     'dad.soon': 'Coming soon',
+    'nav.momExpense': 'Expense',
+    'nav.momAssets': 'Assets',
     'eat.subtitle': 'One tap and we pick morning and lunch.',
     'eat.morning': 'Morning',
     'eat.lunch': 'Lunch',
@@ -183,20 +171,6 @@ export const ui2 = defineStrings(
     'bp.deleteEntry': 'Xóa mục này',
 
 
-    'mom.tabPain': 'Đau nhức',
-    'mom.tabMove': 'Vận động',
-    'mom.tabMind': 'Tinh thần',
-    'mom.tabDad': 'Bố',
-    'mom.tabDoctor': 'Bác sĩ',
-    'mom.weekDay': 'Tuần {weeks}, ngày {days}',
-    'mom.preview': 'Xem trước',
-    'mom.today': 'Hôm nay',
-    'mom.prevStage': 'Giai đoạn trước',
-    'mom.nextStage': 'Giai đoạn sau',
-    'mom.tapHurt': 'Chạm vào chỗ mẹ thấy đau',
-    'mom.seeDoctor': 'Đi khám bác sĩ nếu',
-    'mom.todayMoves': 'Bài vận động hôm nay',
-    'mom.doneCount': 'Xong {done} / {total}',
 
     'food.title': 'Ăn dặm',
     'food.count': '{n} công thức ăn dặm lành mạnh cho bé',
@@ -241,6 +215,8 @@ export const ui2 = defineStrings(
     'nav.dadWorkout': 'Tập luyện',
     'nav.imiah': 'IMIAH',
     'dad.soon': 'Sắp có rồi nha',
+    'nav.momExpense': 'Chi tiêu',
+    'nav.momAssets': 'Tài sản',
     'eat.subtitle': 'Bấm một cái là có luôn bữa sáng và bữa trưa nha.',
     'eat.morning': 'Bữa sáng',
     'eat.lunch': 'Bữa trưa',

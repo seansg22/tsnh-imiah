@@ -13,7 +13,6 @@ import { GrowthScreen } from './screens/Growth/GrowthScreen';
 import { AIScreen } from './screens/AI/AIScreen';
 import { DiaryScreen } from './screens/Diary/DiaryScreen';
 import { FoodScreen } from './screens/Food/FoodScreen';
-import { MomScreen } from './screens/Mom/MomScreen';
 import { DietScreen } from './screens/Dad/DietScreen';
 import { SoonScreen } from './screens/Dad/SoonScreen';
 import { WorkoutScreen } from './screens/Dad/WorkoutScreen';
@@ -58,7 +57,9 @@ function AppContent() {
     milestones: <MilestonesScreen />,
     insights: <InsightsScreen />,
     food: <FoodScreen />,
-    mom: <MomScreen />,
+    mom: <SoonScreen title="nav.dadOverall" />,
+    expense: <SoonScreen title="nav.momExpense" />,
+    assets: <SoonScreen title="nav.momAssets" />,
     new: <SoonScreen title="nav.dadOverall" />,
     diet: <DietScreen />,
     workout: <WorkoutScreen />,

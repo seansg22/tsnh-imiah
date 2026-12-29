@@ -1,4 +1,4 @@
-import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard } from 'lucide-react';
+import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -7,6 +7,7 @@ import { milestones } from '../../data/weeklyDevelopment';
 import { isOverdue } from '../../lib/milestones';
 import { useBabyAge } from '../../hooks/useBabyAge';
 import { isDadPage } from '../../lib/dadPage';
+import { isMomPage } from '../../lib/momPage';
 import type { Page } from '../../types';
 
 const homeOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
@@ -33,6 +34,13 @@ const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'today',    icon: Home,            label: 'nav.imiah'       },
 ];
 
+const momTabs: typeof dadTabs = [
+  { page: 'mom',      icon: LayoutDashboard, label: 'nav.dadOverall'  },
+  { page: 'expense',  icon: Receipt,         label: 'nav.momExpense'  },
+  { page: 'assets',   icon: Wallet,          label: 'nav.momAssets'   },
+  { page: 'today',    icon: Home,            label: 'nav.imiah'       },
+];
+
 const tab = (active: boolean) =>
   `w-full h-full flex flex-col items-center justify-center gap-0.5 px-3 rounded-full text-[11px] leading-tight font-semibold transition-colors ${
     active ? 'text-peachDark bg-peachLight/60' : 'text-textMuted'
@@ -47,8 +55,8 @@ export function BottomNav() {
   const homeMenuRef = useRef<HTMLDivElement>(null);
 
   const isProgressActive = state.currentPage === 'milestones' || state.currentPage === 'growth' || state.currentPage === 'fooddiary' || state.currentPage === 'sleep' || state.currentPage === 'babyprofile' || state.currentPage === 'wonderweek';
-  const isDad = isDadPage(state.currentPage);
-  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'mom' || state.currentPage === 'new';
+  const subTabs = isDadPage(state.currentPage) ? dadTabs : isMomPage(state.currentPage) ? momTabs : null;
+  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'new';
   const { currentWeek } = useBabyAge(state.babyProfile?.birthDate ?? null);
   const achieved = new Set(state.achievedMilestones);
   const skipped = new Set(state.skippedMilestones);
@@ -109,10 +117,10 @@ export function BottomNav() {
       <div className="relative">
         {/* Nav bar */}
         <div className="relative bg-cream border border-peachLight rounded-full shadow-[0_12px_32px_rgb(var(--c-navShadow)/0.32)] grid grid-cols-4 h-14 p-1.5">
-          {isDad ? dadTabs.map(({ page, icon: Icon, label }) => {
+          {subTabs ? subTabs.map(({ page, icon: Icon, label }) => {
             const active = state.currentPage === page;
             return (
-              <button key={page} onClick={() => navigate(page)} className={tab(active)}>
+              <button key={page} onClick={() => navigate(page)} className={subTabs === momTabs && active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(active)}>
                 <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
                 <span>{t(label)}</span>
               </button>
@@ -184,7 +192,7 @@ export function BottomNav() {
             </div>
           </div>
 
-          {/* Right tabs: Mom + Settings */}
+          {/* Right tabs: AI + Settings */}
           <div className="contents">
             <button
               onClick={() => navigate('ai')}
