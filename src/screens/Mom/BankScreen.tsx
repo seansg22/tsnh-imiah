@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { ChevronDown, Landmark, Pencil, PiggyBank, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, Landmark, Pencil, PiggyBank, Plus, Search, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -8,8 +8,9 @@ import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { BANKS, type Bank, type Region } from '../../data/banks';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
+import { loadLots, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
-import { BANK_KEY, balance, formatMoney, interestOf, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Saving } from '../../lib/momBank';
+import { BANK_KEY, balance, keepFrom, postDue, formatMoney, interestOf, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
@@ -128,7 +129,8 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   const [months, setMonths] = useState(0);
   const [partsText, setPartsText] = useState('1');
   const rate = parseRate(rateText);
-  const short = saving && !!amount && amount > balance(account); // shown right away, not only on save
+  const left = balance(account, tradesOf(loadLots(), account.id));
+  const short = saving && !!amount && amount > left; // shown right away, not only on save
   const parts = amount ? splitAmount(amount, saving ? Number(partsText) : 1, region) : null;
   const error = short ? 'bank.notEnough'
     : !tried ? null
@@ -152,7 +154,7 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
         <div className="flex items-center gap-2 text-sm font-extrabold text-app-text">
           <Logo bank={bankOf(account.bankId)} small />
           <span className="flex-1">{account.name || bankOf(account.bankId)?.name}</span>
-          {saving && <span className="tabular-nums text-textMuted">{formatMoney(balance(account), region)}</span>}
+          {saving && <span className="tabular-nums text-textMuted">{formatMoney(left, region)}</span>}
         </div>
         <label className="block">
           <span className={label}>{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
@@ -197,6 +199,107 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
         </label>
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error, { max: MAX_PARTS })}</p>}
       </div>
+    </FullPageForm>
+  );
+}
+
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const selectCls = `${smallInputCls} h-[34px] appearance-none`;
+
+// Sunday first, like Date.getDay(); 2023-01-01 was a Sunday
+const weekday = (n: number, lang: string) => new Date(2023, 0, 1 + n).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long' });
+
+function DayOfMonth({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const { t } = useLang();
+  return (
+    <label className="block">
+      <span className={label}>{t('bank.payDay')}</span>
+      <select value={value} onChange={e => onChange(Number(e.target.value))} className={selectCls}>
+        {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
+      </select>
+    </label>
+  );
+}
+
+// the fixed incomes and the interest of one account
+function AutoForm({ account, onSave, onClose }: { account: BankAccount; onSave: (incomes: Income[], interest?: Interest) => void; onClose: () => void }) {
+  const { t, lang } = useLang();
+  const region = bankOf(account.bankId)?.region ?? 'sg';
+  const today = dateValue(new Date().toISOString());
+  const [rows, setRows] = useState(() => (account.incomes ?? []).map(i => ({ id: i.id, day: i.day, name: i.name ?? '', text: region === 'vn' ? String(i.amount) : i.amount.toFixed(2) })));
+  const [rateText, setRateText] = useState(() => String(account.interest?.rate ?? ''));
+  const [every, setEvery] = useState<Interest['every']>(account.interest?.every ?? 'month');
+  const [day, setDay] = useState(account.interest?.day ?? 1);
+  const [tried, setTried] = useState(false);
+  const rate = parseRate(rateText);
+  const badRate = rateText.trim() !== '' && !rate; // empty: no interest
+  const badAmount = rows.some(r => !parseAmount(r.text, region));
+  const error = !tried ? null : badAmount ? 'bank.needAmount' : badRate ? 'bank.needRate' : null;
+  const set = (id: string, change: Partial<(typeof rows)[number]>) => setRows(list => list.map(r => (r.id === id ? { ...r, ...change } : r)));
+
+  function save() {
+    setTried(true);
+    if (badAmount || badRate) return;
+    const incomes = rows.map(r => keepFrom<Income>(
+      { id: r.id, every: 'month', day: r.day, from: today, amount: parseAmount(r.text, region)!, name: r.name.trim() || undefined },
+      account.incomes?.find(i => i.id === r.id),
+    ));
+    const old = account.interest;
+    onSave(incomes, rate ? keepFrom<Interest>({ id: old?.id ?? crypto.randomUUID(), every, day: every === 'day' ? 0 : day, from: today, rate }, old) : undefined);
+  }
+
+  return (
+    <FullPageForm title={t('bank.auto')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+      <p className="mb-2 text-xs text-textMuted">{t('bank.autoHint')}</p>
+      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+        <span className={label}>{t('bank.income')}</span>
+        {rows.map(r => (
+          <div key={r.id} className="space-y-2 rounded-lg bg-peachLight/50 p-2">
+            <div className="flex gap-2">
+              <input value={r.name} onChange={e => set(r.id, { name: e.target.value })} placeholder={t('bank.incomePh')} aria-label={t('bank.incomeName')} className={smallInputCls} />
+              <button onClick={() => setRows(list => list.filter(x => x.id !== r.id))} aria-label={t('eat.delete')} className="px-1 text-textMuted active:scale-90 transition">
+                <Trash2 size={16} />
+              </button>
+            </div>
+            <div className="grid grid-cols-[2fr_1fr] gap-2">
+              <label className="block">
+                <span className={label}>{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
+                <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={r.text} onChange={e => set(r.id, { text: e.target.value })} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+              </label>
+              <DayOfMonth value={r.day} onChange={d => set(r.id, { day: d })} />
+            </div>
+            {parseAmount(r.text, region) && <span className="block text-sm font-bold text-peachDark">+{formatMoney(parseAmount(r.text, region)!, region)}</span>}
+          </div>
+        ))}
+        <button onClick={() => setRows(list => [...list, { id: crypto.randomUUID(), day: 1, name: '', text: '' }])} className="w-full h-9 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <Plus size={16} strokeWidth={2.6} />
+          {t('bank.addIncome')}
+        </button>
+      </div>
+      <div className={`mt-3 bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+        <label className="block">
+          <span className={label}>{t('bank.accountRate')}</span>
+          <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder={t('bank.optional')} className={`${smallInputCls} tabular-nums`} />
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className={label}>{t('bank.every')}</span>
+            <select value={every} onChange={e => { const next = e.target.value as Interest['every']; setEvery(next); setDay(1); }} className={selectCls}>
+              {(['day', 'week', 'month'] as const).map(v => <option key={v} value={v}>{t(`bank.every_${v}`)}</option>)}
+            </select>
+          </label>
+          {every === 'month' && <DayOfMonth value={day} onChange={setDay} />}
+          {every === 'week' && (
+            <label className="block">
+              <span className={label}>{t('bank.payDay')}</span>
+              <select value={day} onChange={e => setDay(Number(e.target.value))} className={selectCls}>
+                {[1, 2, 3, 4, 5, 6, 0].map(d => <option key={d} value={d}>{weekday(d, lang)}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      </div>
+      {error && <p role="alert" className="mt-2 text-center text-xs font-bold text-red-500">{t(error)}</p>}
     </FullPageForm>
   );
 }
@@ -329,15 +432,17 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
   );
 }
 
-function AccountCard({ account, onEdit, onDeposit, onMove, onDelete, onCloseEarly }: { account: BankAccount; onCloseEarly: (s: Saving) => void; onDelete: () => void; onEdit: () => void; onDeposit: () => void; onMove: () => void }) {
+function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onCloseEarly }: { account: BankAccount; onCloseEarly: (s: Saving) => void; onAuto: () => void; onDelete: () => void; onEdit: () => void; onDeposit: () => void; onMove: () => void }) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   const bank = bankOf(account.bankId);
   const region = bank?.region ?? 'sg';
   // newest first; same day: the last added first
   const active = openSavings(account);
+  const trades = tradesOf(loadLots(), account.id);
   const history = [
-    ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: d.amount, out: false, text: '', note: d.note })),
+    ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: undefined })),
+    ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: d.amount, out: false, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
     ...account.savings.map(s => ({ key: s.id, date: s.date, amount: s.amount, out: true, text: `${t('bank.move')} · ${t('bank.months', { n: s.months })} · ${t('bank.perYear', { rate: s.rate })}`, note: s.note })),
     // last, so that on the same day a close shows above its own move
     ...account.savings.flatMap(s => (s.closed ? [{ key: `${s.id}-closed`, date: s.closed.date, amount: returnedOf(s), out: false, text: `${t('bank.closeEarly')} · ${t('bank.interestOnly', { amount: formatMoney(s.closed.interest, region) })}`, note: undefined }] : [])),
@@ -358,7 +463,17 @@ function AccountCard({ account, onEdit, onDeposit, onMove, onDelete, onCloseEarl
           <Trash2 size={16} strokeWidth={2} />
         </button>
       </div>
-      <p className="mt-3 text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account), region)}</p>
+      <p className="mt-3 text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account, trades), region)}</p>
+      <button onClick={onAuto} className="mt-1 w-full flex items-center gap-1.5 rounded-lg bg-peachLight/50 px-2 py-1.5 text-left text-xs font-bold text-app-text">
+        <CalendarClock size={14} strokeWidth={2.4} className="shrink-0 text-peachDark" />
+        <span className="flex-1">{t('bank.auto')}</span>
+        <span className="text-textMuted">
+          {[
+            account.incomes?.length ? `${t('bank.income')} (${account.incomes.length})` : '',
+            account.interest ? t('bank.perYear', { rate: account.interest.rate }) : '',
+          ].filter(Boolean).join(' · ') || t('bank.autoOff')}
+        </span>
+      </button>
       {active.length > 0 && <Savings savings={active} region={region} onCloseEarly={onCloseEarly} />}
       <div className="mt-3 flex gap-2">
         <button onClick={onDeposit} className={`${primaryBtn} flex-1`}>
@@ -395,24 +510,42 @@ function AccountCard({ account, onEdit, onDeposit, onMove, onDelete, onCloseEarl
   );
 }
 
+// load, add what came due, and save it
+function loadAndPost() {
+  const today = dateValue(new Date().toISOString());
+  const saved = loadAccounts();
+  const lots = loadLots();
+  const next = saved.map(a => postDue(a, today, bankOf(a.bankId)?.region ?? 'sg', tradesOf(lots, a.id)));
+  if (next.some((a, i) => a !== saved[i])) store(next);
+  return next;
+}
+
+function store(list: BankAccount[]) {
+  try { localStorage.setItem(BANK_KEY, JSON.stringify(list)); } catch { /* private mode: it just won't persist */ }
+}
+
 export function BankScreen() {
   const { t } = useLang();
-  const [accounts, setAccounts] = useState(loadAccounts);
-  const [form, setForm] = useState<{ type: 'account'; account?: BankAccount } | { type: 'deposit' | 'move'; account: BankAccount } | { type: 'close'; account: BankAccount; saving: Saving } | null>(null);
+  const [accounts, setAccounts] = useState(loadAndPost);
+  const [form, setForm] = useState<{ type: 'account'; account?: BankAccount } | { type: 'deposit' | 'move' | 'auto'; account: BankAccount } | { type: 'close'; account: BankAccount; saving: Saving } | null>(null);
 
   const [deleteId, setDeleteId] = useState<string | null>(null); // the account waiting for "are you sure"
 
-  // a cloud sync may change the saved data while this page is open
+  // a cloud sync may change the saved data while this page is open, and a new day may start while the app is in the background
   useEffect(() => {
-    const reload = () => setAccounts(loadAccounts());
+    const reload = () => setAccounts(loadAndPost());
     window.addEventListener(APPLIED_EVENT, reload);
-    return () => window.removeEventListener(APPLIED_EVENT, reload);
+    document.addEventListener('visibilitychange', reload);
+    return () => {
+      window.removeEventListener(APPLIED_EVENT, reload);
+      document.removeEventListener('visibilitychange', reload);
+    };
   }, []);
 
   // change the freshly loaded list, so a synced change is never overwritten by stale state
   function update(change: (list: BankAccount[]) => BankAccount[]) {
     const next = change(loadAccounts());
-    try { localStorage.setItem(BANK_KEY, JSON.stringify(next)); } catch { /* private mode: it just won't persist */ }
+    store(next);
     setAccounts(next);
     setForm(null);
   }
@@ -428,7 +561,7 @@ export function BankScreen() {
         </button>
         <div className="mt-5 flex flex-col gap-2">
           {accounts.map(a => (
-            <AccountCard key={a.id} account={a} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
+            <AccountCard key={a.id} account={a} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onAuto={() => setForm({ type: 'auto', account: a })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
           ))}
         </div>
       </div>
@@ -454,6 +587,13 @@ export function BankScreen() {
             ...x,
             savings: x.savings.map(s => (s.id === form.saving.id ? { ...s, closed } : s)),
           })))}
+        />
+      )}
+      {form?.type === 'auto' && (
+        <AutoForm
+          account={form.account}
+          onClose={() => setForm(null)}
+          onSave={(incomes, interest) => update(list => list.map(x => (x.id === form.account.id ? { ...x, incomes, interest } : x)))}
         />
       )}
       {(form?.type === 'deposit' || form?.type === 'move') && (

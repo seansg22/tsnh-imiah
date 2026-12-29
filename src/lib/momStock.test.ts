@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPrices, priceOn, resultOf, searchStocks, sellLot, type Lot, type StockRow } from './momStock';
+import { getPrices, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow } from './momStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -50,6 +50,20 @@ describe('momStock', () => {
     const sold = { date: '2026-01-05', price: 120 };
     expect(sellLot(lot, 1, sold, '2')).toEqual([{ ...lot, sold }]);
     expect(sellLot(lot, 0.3, sold, '2')).toEqual([{ ...lot, amount: 700 }, { ...lot, id: '2', amount: 300, sold }]);
+  });
+
+  it('moves bank money only for lots saved with an account', () => {
+    const banked: Lot = { ...lot, accountId: 'a', paid: 1350, sold: { date: '2026-01-05', price: 120, accountId: 'b', received: 1600 } };
+    const old: Lot = { ...lot, id: '2', sold: { date: '2026-01-05', price: 120 } };
+    expect(tradesOf([old, {} as Lot], 'a')).toEqual([]);
+    expect(tradesOf([old, banked], 'a').map(x => x.amount)).toEqual([-1350]);
+    expect(tradesOf([old, banked], 'b').map(x => x.amount)).toEqual([1600]);
+  });
+
+  it('splits the money paid on a part sale, in whole VND for HOSE', () => {
+    const hose: Lot = { ...lot, market: 'hose', amount: 1000, accountId: 'a', paid: 1000 };
+    const [kept, out] = sellLot(hose, 1 / 3, { date: '2026-01-05', price: 1 }, '2');
+    expect([kept.paid, out.paid]).toEqual([667, 333]);
   });
 
   it('mocks one price per day, the same whatever the range', async () => {

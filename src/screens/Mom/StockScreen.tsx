@@ -8,8 +8,9 @@ import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/dadFood';
-import { parseAmount, plain } from '../../lib/momBank';
-import { getPrices, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, type Lot, type Market, type Price, type StockRow } from '../../lib/momStock';
+import { BANKS } from '../../data/banks';
+import { balance, formatMoney, loadAccounts, parseAmount, plain, postDue } from '../../lib/momBank';
+import { getPrices, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
@@ -111,6 +112,50 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
   );
 }
 
+// the accounts money can move through: VN banks for HOSE, Singapore banks for the US markets
+function useAccount(market: Market | undefined, initial?: string) {
+  const [chosen, setChosen] = useState(initial);
+  const [lots] = useState(loadLots);
+  const region = market === 'hose' ? 'vn' : 'sg';
+  const accounts = market ? loadAccounts().flatMap(a => {
+    const bank = BANKS.find(b => b.id === a.bankId);
+    if (bank?.region !== region) return [];
+    const trades = tradesOf(lots, a.id);
+    // with the income and interest that came due, also when the Bank page was not opened yet
+    return [{ id: a.id, name: `${bank.name} · ${a.name}`, left: balance(postDue(a, today(), region, trades), trades) }];
+  }) : [];
+  // the only one is picked already
+  const account = accounts.find(a => a.id === chosen) ?? (accounts.length === 1 ? accounts[0] : undefined);
+  return { region, accounts, account, setChosen } as const;
+}
+
+function AccountSelect({ region, accounts, account, setChosen }: ReturnType<typeof useAccount>) {
+  const { t } = useLang();
+  return (
+    <label className="block">
+      <span className={label}>{t('stock.account')}</span>
+      {accounts.length === 0 ? (
+        <span role="alert" className="block text-xs font-bold text-red-500">{t(region === 'vn' ? 'stock.noVnAccount' : 'stock.noSgAccount')}</span>
+      ) : (
+        <select value={account?.id ?? ''} onChange={e => setChosen(e.target.value)} className={`${smallInputCls} h-[34px] appearance-none`}>
+          <option value="" disabled>{t('stock.pickAccount')}</option>
+          {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.left, region)})</option>)}
+        </select>
+      )}
+    </label>
+  );
+}
+
+// US stocks are priced in USD but paid from a SGD account: the user types what the bank really moved
+function SgdInput({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block">
+      <span className={label}>{name} (SGD)</span>
+      <input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+    </label>
+  );
+}
+
 function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () => void }) {
   const { t } = useLang();
   const [pick, setPick] = useState<Pick>();
@@ -127,19 +172,26 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   const price = parseAmount(priceText, region);
   const input = parseAmount(text, region);
   const amount = mode === 'money' ? input : input && price ? Math.round(input * price * 100) / 100 : null;
-  const error = !tried ? null
+  const bank = useAccount(pick?.market);
+  const [sgdText, setSgdText] = useState('');
+  const paid = pick?.market === 'hose' ? amount && Math.round(amount) : parseAmount(sgdText, 'sg');
+  const short = !!paid && !!bank.account && paid > bank.account.left;
+  const error = short ? 'bank.notEnough' // shown right away, not only on save
+    : !tried ? null
     : !pick ? 'stock.needStock'
     : !input ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
     : !price ? 'stock.needPrice'
+    : !bank.account ? 'stock.needAccount'
+    : !paid ? 'stock.needSgd'
     : date > today() ? 'stock.badDate'
     : null;
 
   function save() {
     setTried(true);
-    if (!pick || !amount || !price || date > today()) return;
+    if (!pick || !amount || !price || !bank.account || !paid || short || date > today()) return;
     // by money with the price untouched: no price saved, so it follows the price API
     const own = mode === 'shares' || typedPrice !== null;
-    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date, price: own ? price : undefined });
+    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date, price: own ? price : undefined, accountId: bank.account.id, paid });
   }
 
   return (
@@ -169,13 +221,15 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
             <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)}</span>
           </div>
         )}
+        {pick && <AccountSelect {...bank} />}
+        {pick && pick.market !== 'hose' && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
 }
 
-function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: NonNullable<Lot['sold']>) => void; onClose: () => void }) {
+function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
   const { t } = useLang();
   const [mode, setMode] = useState<Mode>('shares');
   const [typed, setTyped] = useState<string | null>(null); // shares or money; null in shares mode: all of them
@@ -198,18 +252,23 @@ function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, s
   const shares = all ? owned : mode === 'shares' ? input : input && price ? input / price : null;
   const tooMany = !!shares && !!owned && shares > owned + 0.0001;
   const badDate = date < lot.date || date > today();
+  const bank = useAccount(lot.market, lot.accountId); // back to the account that paid, unless changed
+  const [sgdText, setSgdText] = useState('');
+  const received = lot.market === 'hose' ? shares && price && Math.round(shares * price) : parseAmount(sgdText, 'sg');
   const error = tooMany ? 'stock.tooMany' // shown right away, not only on save
     : !tried ? null
     : !shares ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
     : !price ? 'stock.needPrice'
     : badDate ? 'stock.badSellDate'
+    : !bank.account ? 'stock.needAccount'
+    : !received ? 'stock.needSgd'
     : null;
 
   function save() {
     setTried(true);
-    if (!shares || !owned || !price || tooMany || badDate) return;
+    if (!shares || !owned || !price || tooMany || badDate || !bank.account || !received) return;
     // within a rounding of everything counts as everything, so no crumb is left open
-    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price });
+    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price, accountId: bank.account.id, received });
   }
 
   return (
@@ -238,6 +297,8 @@ function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, s
             <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)}</span>
           </div>
         )}
+        <AccountSelect {...bank} />
+        {lot.market !== 'hose' && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>

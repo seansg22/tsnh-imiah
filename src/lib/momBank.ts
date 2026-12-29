@@ -1,10 +1,14 @@
-import { addMonths, format, parseISO } from 'date-fns';
+import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO, subDays } from 'date-fns';
 import { BANKS, type Bank, type Region } from '../data/banks';
 
-export interface Deposit { id: string; date: string; amount: number; note?: string } // date: "YYYY-MM-DD"
+export interface Deposit { id: string; date: string; amount: number; note?: string; kind?: 'income' | 'interest' } // date: "YYYY-MM-DD"; kind: added by itself
+// day: 1-31 of the month, or the weekday (0 = Sunday) when weekly. from: only dates after it are added
+export interface Schedule { id: string; every: 'day' | 'week' | 'month'; day: number; from: string }
+export interface Income extends Schedule { amount: number; name?: string } // always monthly
+export interface Interest extends Schedule { rate: number } // % a year, on the balance
 // money moved to saving; rate is % a year. closed: ended early, the money and this interest went back to the account
 export interface Saving extends Deposit { rate: number; months: number; closed?: { date: string; interest: number; amount?: number } } // amount: only when less than the saved money came back
-export interface BankAccount { id: string; bankId: string; name: string; number?: string; deposits: Deposit[]; savings: Saving[] }
+export interface BankAccount { id: string; bankId: string; name: string; number?: string; deposits: Deposit[]; savings: Saving[]; incomes?: Income[]; interest?: Interest }
 
 export const PERIODS = [1, 3, 6, 9, 12, 13, 18, 24, 36]; // months
 export const MAX_PARTS = 50;
@@ -48,10 +52,59 @@ export const returnedOf = (s: Saving) =>
   s.closed ? (Math.round((s.closed.amount ?? s.amount) * 100) + Math.round(s.closed.interest * 100)) / 100 : 0;
 
 // what is left in the account: moving to saving takes money out of it, closing brings money back
-export const balance = (a: BankAccount) => {
+// trades: money moved by stocks (tradesOf), negative for a buy
+export const balance = (a: BankAccount, trades: { amount: number }[] = []) => {
   const returned = a.savings.map(s => ({ ...s, amount: returnedOf(s) }));
-  return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings) * 100) + Math.round(total(returned) * 100)) / 100;
+  const traded = trades.reduce((sum, x) => sum + Math.round(x.amount * 100), 0);
+  return (Math.round(total(a.deposits) * 100) - Math.round(total(a.savings) * 100) + Math.round(total(returned) * 100) + traded) / 100;
 };
+
+// a day that the month does not have (31 in April) falls on its last day
+const isDue = (r: Schedule, d: Date) =>
+  r.every === 'day' || (r.every === 'week' ? d.getDay() === r.day : d.getDate() === Math.min(r.day, getDaysInMonth(d)));
+
+// adds every income and interest that came due up to today, also the ones missed while the app was closed.
+// The ids come from the rule and the date, so running it twice (or on two synced devices) adds nothing twice.
+// Returns the same object when there is nothing to add.
+export function postDue(a: BankAccount, today: string, region: Region, trades: { date: string; amount: number }[] = []): BankAccount {
+  const incomes = a.incomes ?? [];
+  const rules: (Income | Interest)[] = a.interest ? [...incomes, a.interest] : incomes;
+  if (!rules.length) return a;
+  const scale = region === 'vn' ? 1 : 100;
+  const have = new Set(a.deposits.map(d => d.id));
+  let out = a;
+  const first = rules.map(r => r.from).sort()[0];
+  for (let d = addDays(parseISO(first), 1), date = format(d, 'yyyy-MM-dd'); date <= today; d = addDays(d, 1), date = format(d, 'yyyy-MM-dd')) {
+    for (const r of rules) {
+      const id = `auto-${r.id}-${date}`;
+      if (date <= r.from || have.has(id) || !isDue(r, d)) continue;
+      let amount: number;
+      if ('rate' in r) {
+        // the days since the last interest date (or since the rule was set)
+        let prev = subDays(d, 1);
+        while (format(prev, 'yyyy-MM-dd') > r.from && !isDue(r, prev)) prev = subDays(prev, 1);
+        // ponytail: simple interest on the balance at the end of the period, banks use each day's balance
+        const before = balance({
+          ...out,
+          deposits: out.deposits.filter(x => x.date < date),
+          savings: out.savings.filter(s => s.date < date).map(s => (s.closed && s.closed.date >= date ? { ...s, closed: undefined } : s)),
+        }, trades.filter(x => x.date < date));
+        amount = Math.round((before * scale * r.rate * differenceInCalendarDays(d, prev)) / 36500) / scale;
+      } else amount = r.amount;
+      if (amount > 0) {
+        const note = 'rate' in r ? undefined : r.name;
+        out = { ...out, deposits: [...out.deposits, { id, date, amount, note, kind: 'rate' in r ? 'interest' : 'income' }] };
+      }
+    }
+  }
+  return out;
+}
+
+// an unchanged rule keeps its start; a new or changed one starts today, so no old date is added again
+export function keepFrom<T extends Schedule>(next: T, old?: T): T {
+  const same = old && (Object.keys({ ...old, ...next }) as (keyof T)[]).every(k => k === 'from' || old[k] === next[k]);
+  return same ? old : next;
+}
 
 // the day a saving ends; a shorter month takes its last day (31 Jan + 1 month = 28 Feb)
 export const maturityOf = (s: Saving) => format(addMonths(parseISO(s.date), s.months), 'yyyy-MM-dd');

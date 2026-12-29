@@ -4,7 +4,10 @@ import { formatMoney, plain } from './momBank';
 export type Market = 'hose' | 'nasdaq' | 'nyse'; // hose is in VND, the others in USD
 // one buy. amount: money paid. price: paid per share; not set (old lots, or a buy by money with the
 // price left as suggested) means that day's price from the API. Shares are always amount / price.
-export interface Lot { id: string; market: Market; symbol: string; amount: number; date: string; price?: number; sold?: { date: string; price: number } } // sold.price: per share
+export interface Lot { id: string; market: Market; symbol: string; amount: number; date: string; price?: number; accountId?: string; paid?: number; sold?: Sold }
+// price: per share, in the stock's currency. accountId and received: the bank account the money went to,
+// and how much, in the account's currency (VND for HOSE, SGD for the US markets). Not set on old sales.
+export interface Sold { date: string; price: number; accountId?: string; received?: number }
 export interface Price { date: string; price: number } // one per day, oldest first
 
 export const STOCK_KEY = 'mom-stocks';
@@ -49,10 +52,25 @@ export function resultOf(lot: Lot, prices: Price[]) {
 
 // sells a part (0..1] of a lot. A part sale splits it: the rest keeps the id and stays open,
 // the sold part is a new lot. The money paid is split the same way, so the buy price does not change.
-export function sellLot(lot: Lot, part: number, sold: NonNullable<Lot['sold']>, newId: string): Lot[] {
+export function sellLot(lot: Lot, part: number, sold: Sold, newId: string): Lot[] {
   if (part >= 1) return [{ ...lot, sold }];
-  const amount = Math.round(lot.amount * part * 100) / 100;
-  return [{ ...lot, amount: Math.round((lot.amount - amount) * 100) / 100 }, { ...lot, id: newId, amount, sold }];
+  const split = (n: number, scale: number) => {
+    const out = Math.round(n * part * scale) / scale;
+    return [Math.round((n - out) * 100) / 100, out];
+  };
+  const [kept, amount] = split(lot.amount, 100);
+  // the money taken from the bank is split too; VND has no cents
+  const [keptPaid, paid] = lot.paid === undefined ? [] : split(lot.paid, lot.market === 'hose' ? 1 : 100);
+  return [{ ...lot, amount: kept, paid: keptPaid }, { ...lot, id: newId, amount, paid, sold }];
+}
+
+// the money stocks moved in one bank account: buys are negative, sales positive. Read from the lots,
+// not copied into the account, so deleting a lot gives the money back.
+export function tradesOf(lots: Lot[], accountId: string) {
+  return lots.flatMap(l => [
+    ...(l.accountId === accountId && l.paid ? [{ key: `${l.id}-buy`, date: l.date, amount: -l.paid, symbol: l.symbol }] : []),
+    ...(l.sold?.accountId === accountId && l.sold.received ? [{ key: `${l.id}-sell`, date: l.sold.date, amount: l.sold.received, symbol: l.symbol }] : []),
+  ]);
 }
 
 export type StockRow = [symbol: string, name: string];
