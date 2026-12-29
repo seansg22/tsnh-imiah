@@ -7,7 +7,6 @@ import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { BANK_COLORS, BANKS, type Bank, type Region } from '../../data/banks';
-import { cardVars } from '../../lib/bankColor';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
@@ -450,8 +449,12 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
     ...account.savings.flatMap(s => (s.closed ? [{ key: `${s.id}-closed`, date: s.closed.date, amount: returnedOf(s), out: false, text: `${t('bank.closeEarly')} · ${t('bank.interestOnly', { amount: formatMoney(s.closed.interest, region) })}`, note: undefined }] : [])),
   ].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
+  const color = BANK_COLORS[account.bankId];
+  // a soft glow behind the logo; a little white keeps navy visible on the dark card
+  const glow = color && { backgroundImage: `radial-gradient(75% 140px at 0% 0%, color-mix(in srgb, color-mix(in srgb, ${color}, white 15%) 55%, transparent), transparent)` };
+
   return (
-    <div style={cardVars(BANK_COLORS[account.bankId])} className={`bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div style={glow || undefined} className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center gap-3">
         <Logo bank={bank} />
         <div className="flex-1 min-w-0">

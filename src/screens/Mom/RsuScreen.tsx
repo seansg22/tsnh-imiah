@@ -73,7 +73,7 @@ function RsuCard({ rsu, prices, onSell, onEdit, onDelete }: { rsu: Rsu; prices?:
   );
 
   return (
-    <div className={`bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
           <p className="truncate text-sm font-extrabold text-app-text">{rsu.symbol}</p>
@@ -159,7 +159,7 @@ export function RsuScreen() {
         <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momRsu')}</h1>
         <p className="text-sm text-textMuted mt-1">{t('rsu.subtitle')}</p>
         {rsus.length > 0 && (
-          <div className={`mt-3 bg-surface rounded-2xl px-4 py-3 space-y-1 ${cardShadow}`}>
+          <div className={`mt-3 bg-surface border border-peachLight rounded-2xl px-4 py-3 space-y-1 ${cardShadow}`}>
             {([true, false] as const).map(vested => (
               <div key={String(vested)} className="flex justify-between gap-2 text-sm font-bold">
                 <span className="text-textMuted">{t(vested ? 'rsu.vested' : 'rsu.coming')}</span>

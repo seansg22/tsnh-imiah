@@ -350,7 +350,7 @@ function LotCard({ lot, onSell, onDelete }: { lot: Lot; onSell: () => void; onDe
   );
 
   return (
-    <div className={`bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
           <p className="truncate text-sm font-extrabold text-app-text">{lot.symbol}</p>
