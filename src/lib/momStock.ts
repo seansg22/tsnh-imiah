@@ -66,9 +66,9 @@ export function sellLot(lot: Lot, part: number, sold: Sold, newId: string): Lot[
 
 // the money stocks moved in one bank account: buys are negative, sales positive. Read from the lots,
 // not copied into the account, so deleting a lot gives the money back.
-export function tradesOf(lots: Lot[], accountId: string) {
+export function tradesOf(lots: (Lot | Rsu)[], accountId: string) {
   return lots.flatMap(l => [
-    ...(l.accountId === accountId && l.paid ? [{ key: `${l.id}-buy`, date: l.date, amount: -l.paid, symbol: l.symbol }] : []),
+    ...('paid' in l && l.accountId === accountId && l.paid ? [{ key: `${l.id}-buy`, date: l.date, amount: -l.paid, symbol: l.symbol }] : []),
     ...(l.sold?.accountId === accountId && l.sold.received ? [{ key: `${l.id}-sell`, date: l.sold.date, amount: l.sold.received, symbol: l.symbol }] : []),
   ]);
 }
@@ -102,3 +102,28 @@ export const stockMoney = (n: number, market: Market) =>
   market === 'hose'
     ? formatMoney(Math.round(n), 'vn')
     : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// RSU: shares given by the company, no money paid. date: the vest day, the shares are locked before it.
+export interface Rsu { id: string; market: Market; symbol: string; shares: number; date: string; sold?: Sold }
+export const RSU_KEY = 'mom-rsu';
+
+export function loadRsus(): Rsu[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RSU_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export const isVested = (rsu: Rsu, today: string) => rsu.date <= today;
+
+// sells a part (0..1] of a vested grant; like sellLot, the rest keeps the id and stays open
+export function sellRsu(rsu: Rsu, part: number, sold: Sold, newId: string): Rsu[] {
+  if (part >= 1) return [{ ...rsu, sold }];
+  const out = Math.round(rsu.shares * part * 10_000) / 10_000;
+  return [{ ...rsu, shares: Math.round((rsu.shares - out) * 10_000) / 10_000 }, { ...rsu, id: newId, shares: out, sold }];
+}
+
+// everything that can move bank money: bought lots and sold RSUs
+export const loadHoldings = () => [...loadLots(), ...loadRsus()];

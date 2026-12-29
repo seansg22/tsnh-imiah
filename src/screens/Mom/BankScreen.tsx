@@ -8,8 +8,9 @@ import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { BANKS, type Bank, type Region } from '../../data/banks';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
-import { loadLots, tradesOf } from '../../lib/momStock';
+import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
+import { record } from '../../lib/history';
 import { BANK_KEY, balance, keepFrom, postDue, formatMoney, interestOf, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
@@ -129,7 +130,7 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
   const [months, setMonths] = useState(0);
   const [partsText, setPartsText] = useState('1');
   const rate = parseRate(rateText);
-  const left = balance(account, tradesOf(loadLots(), account.id));
+  const left = balance(account, tradesOf(loadHoldings(), account.id));
   const short = saving && !!amount && amount > left; // shown right away, not only on save
   const parts = amount ? splitAmount(amount, saving ? Number(partsText) : 1, region) : null;
   const error = short ? 'bank.notEnough'
@@ -439,7 +440,7 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
   const region = bank?.region ?? 'sg';
   // newest first; same day: the last added first
   const active = openSavings(account);
-  const trades = tradesOf(loadLots(), account.id);
+  const trades = tradesOf(loadHoldings(), account.id);
   const history = [
     ...trades.map(x => ({ key: x.key, date: x.date, amount: Math.abs(x.amount), out: x.amount < 0, text: `${t(x.amount < 0 ? 'stock.buy' : 'stock.sell')} · ${x.symbol}`, note: undefined })),
     ...account.deposits.map(d => ({ key: d.id, date: d.date, amount: d.amount, out: false, text: d.kind ? t(`bank.kind_${d.kind}`) : '', note: d.note })),
@@ -514,14 +515,15 @@ function AccountCard({ account, onAuto, onEdit, onDeposit, onMove, onDelete, onC
 function loadAndPost() {
   const today = dateValue(new Date().toISOString());
   const saved = loadAccounts();
-  const lots = loadLots();
+  const lots = loadHoldings();
   const next = saved.map(a => postDue(a, today, bankOf(a.bankId)?.region ?? 'sg', tradesOf(lots, a.id)));
   if (next.some((a, i) => a !== saved[i])) store(next);
   return next;
 }
 
 function store(list: BankAccount[]) {
-  try { localStorage.setItem(BANK_KEY, JSON.stringify(list)); } catch { /* private mode: it just won't persist */ }
+  const before = loadAccounts();
+  try { localStorage.setItem(BANK_KEY, JSON.stringify(list)); record('bank', before, list); } catch { /* private mode: it just won't persist */ }
 }
 
 export function BankScreen() {

@@ -8,9 +8,10 @@ import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/dadFood';
+import { record } from '../../lib/history';
 import { BANKS } from '../../data/banks';
 import { balance, formatMoney, loadAccounts, parseAmount, plain, postDue } from '../../lib/momBank';
-import { getPrices, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
+import { getPrices, loadHoldings, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
@@ -32,7 +33,7 @@ function Mark({ text, q }: { text: string; q: string }) {
 }
 
 // a dropdown with a search box (same look as the bank dropdown)
-function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: Pick) => void }) {
+export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: Pick) => void }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -115,7 +116,7 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
 // the accounts money can move through: VN banks for HOSE, Singapore banks for the US markets
 function useAccount(market: Market | undefined, initial?: string) {
   const [chosen, setChosen] = useState(initial);
-  const [lots] = useState(loadLots);
+  const [lots] = useState(loadHoldings);
   const region = market === 'hose' ? 'vn' : 'sg';
   const accounts = market ? loadAccounts().flatMap(a => {
     const bank = BANKS.find(b => b.id === a.bankId);
@@ -229,7 +230,8 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   );
 }
 
-function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
+// an RSU grant is passed as a lot with price 1 and amount = shares
+export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
   const { t } = useLang();
   const [mode, setMode] = useState<Mode>('shares');
   const [typed, setTyped] = useState<string | null>(null); // shares or money; null in shares mode: all of them
@@ -399,8 +401,9 @@ export function StockScreen() {
 
   // change the freshly loaded list, so a synced change is never overwritten by stale state
   function update(change: (list: Lot[]) => Lot[]) {
-    const next = change(loadLots());
-    try { localStorage.setItem(STOCK_KEY, JSON.stringify(next)); } catch { /* private mode: it just won't persist */ }
+    const before = loadLots();
+    const next = change(before);
+    try { localStorage.setItem(STOCK_KEY, JSON.stringify(next)); record('stock', before, next); } catch { /* private mode: it just won't persist */ }
     setLots(next);
     setForm(null);
   }

@@ -1,4 +1,4 @@
-import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet, Landmark, MessageCircle } from 'lucide-react';
+import { Dices, Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Heart, Apple, Dumbbell, LayoutDashboard, Receipt, Wallet, Landmark, MessageCircle, Gift } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -44,6 +44,7 @@ const walletOptions: typeof dadTabs = [
   { page: 'expense', icon: Receipt,    label: 'nav.momExpense' },
   { page: 'bank', icon: Landmark,  label: 'nav.momBank' },
   { page: 'stock',   icon: TrendingUp, label: 'nav.momStock'   },
+  { page: 'rsu',     icon: Gift,       label: 'nav.momRsu'     },
 ];
 
 const tab = (active: boolean) =>

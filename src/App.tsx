@@ -18,6 +18,7 @@ import { SoonScreen } from './screens/Dad/SoonScreen';
 import { WorkoutScreen } from './screens/Dad/WorkoutScreen';
 import { BankScreen } from './screens/Mom/BankScreen';
 import { StockScreen } from './screens/Mom/StockScreen';
+import { RsuScreen } from './screens/Mom/RsuScreen';
 import { OverdueBanner } from './components/banners/OverdueBanner';
 import { FoodDiaryBanner } from './components/banners/FoodDiaryBanner';
 import { ProfileUpdateBanner } from './components/banners/ProfileUpdateBanner';
@@ -63,6 +64,7 @@ function AppContent() {
     expense: <SoonScreen title="nav.momExpense" />,
     bank: <BankScreen />,
     stock: <StockScreen />,
+    rsu: <RsuScreen />,
     momai: <SoonScreen title="nav.momAi" />,
     new: <SoonScreen title="nav.dadOverall" />,
     diet: <DietScreen />,
