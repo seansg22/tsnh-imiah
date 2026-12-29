@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
-import { ChevronDown, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -9,14 +9,14 @@ import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/dadFood';
 import { record } from '../../lib/history';
-import { BANKS } from '../../data/banks';
+import { BANKS, glowOf } from '../../data/banks';
+import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { balance, formatMoney, loadAccounts, parseAmount, plain, postDue } from '../../lib/momBank';
 import { getPrices, loadHoldings, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
-const label = 'block mb-1 text-sm font-extrabold text-app-text';
 const today = () => dateValue(new Date().toISOString());
 
 type Stocks = Record<Market, StockRow[]>;
@@ -51,8 +51,15 @@ export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: P
 
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => { setOpen(o => !o); setQ(''); }} className="w-full h-9 flex items-center gap-2 rounded-lg border border-peachLight bg-cream px-3 text-left">
-        <span className={`flex-1 truncate text-sm ${value ? 'font-semibold text-app-text' : 'text-textMuted'}`}>{value ? `${value.symbol} · ${value.name}` : t('stock.pick')}</span>
+      <button type="button" aria-expanded={open} onClick={() => { setOpen(o => !o); setQ(''); }} className={`w-full min-h-[60px] flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-2.5 text-left active:scale-[0.98] transition ${cardShadow}`}>
+        {value ? (
+          <span className="flex-1 min-w-0">
+            <span className="block text-lg font-extrabold text-app-text">{value.symbol}</span>
+            <span className="block truncate text-xs text-textMuted">{[marketName(value.market), value.name !== value.symbol && value.name].filter(Boolean).join(' · ')}</span>
+          </span>
+        ) : (
+          <span className="flex-1 text-sm text-textMuted">{t('stock.pick')}</span>
+        )}
         <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
@@ -99,18 +106,7 @@ const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDig
 
 function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   const { t } = useLang();
-  return (
-    <div>
-      <span className={label}>{t('stock.inputBy')}</span>
-      <div className="flex gap-2">
-      {(['shares', 'money'] as const).map(m => (
-        <button key={m} type="button" aria-pressed={mode === m} onClick={() => onChange(m)} className={`flex-1 h-[34px] rounded-full border text-sm font-extrabold ${mode === m ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight text-textMuted'}`}>
-          {t(m === 'shares' ? 'stock.byShares' : 'stock.byMoney')}
-        </button>
-      ))}
-      </div>
-    </div>
-  );
+  return <Chips title={t('stock.inputBy')} cols="grid-cols-2" value={mode} onChange={onChange} options={[['shares', t('stock.byShares')], ['money', t('stock.byMoney')]]} />;
 }
 
 // the accounts money can move through: VN banks for HOSE, Singapore banks for the US markets
@@ -123,27 +119,51 @@ function useAccount(market: Market | undefined, initial?: string) {
     if (bank?.region !== region) return [];
     const trades = tradesOf(lots, a.id);
     // with the income and interest that came due, also when the Bank page was not opened yet
-    return [{ id: a.id, name: `${bank.name} · ${a.name}`, left: balance(postDue(a, today(), region, trades), trades) }];
+    return [{ id: a.id, bankId: bank.id, bank, name: a.name || bank.name, left: balance(postDue(a, today(), region, trades), trades) }];
   }) : [];
   // the only one is picked already
   const account = accounts.find(a => a.id === chosen) ?? (accounts.length === 1 ? accounts[0] : undefined);
   return { region, accounts, account, setChosen } as const;
 }
 
+// collapsed to the chosen account; a tap shows them all
 function AccountSelect({ region, accounts, account, setChosen }: ReturnType<typeof useAccount>) {
   const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const row = 'w-full min-h-[60px] flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 text-left active:scale-[0.98] transition';
+  const content = (a: (typeof accounts)[number]) => (
+    <>
+      <Logo bank={a.bank} />
+      <span className="flex-1 min-w-0">
+        <span className="block truncate text-sm font-extrabold text-app-text">{a.name}</span>
+        <span className="block truncate text-xs text-textMuted">{a.bank.name} · {formatMoney(a.left, region)}</span>
+      </span>
+    </>
+  );
   return (
-    <label className="block">
+    <div role="group" aria-label={t('stock.account')}>
       <span className={label}>{t('stock.account')}</span>
       {accounts.length === 0 ? (
         <span role="alert" className="block text-xs font-bold text-red-500">{t(region === 'vn' ? 'stock.noVnAccount' : 'stock.noSgAccount')}</span>
       ) : (
-        <select value={account?.id ?? ''} onChange={e => setChosen(e.target.value)} className={`${smallInputCls} h-[34px] appearance-none`}>
-          <option value="" disabled>{t('stock.pickAccount')}</option>
-          {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ({formatMoney(a.left, region)})</option>)}
-        </select>
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} style={account && glowOf(account.bankId)} className={`${row} border-peachLight`}>
+            {account ? content(account) : <span className="flex-1 text-sm text-textMuted">{t('stock.pickAccount')}</span>}
+            <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+          {open && (
+            <div className="fade-in mt-2 space-y-2">
+              {accounts.map(a => (
+                <button key={a.id} type="button" aria-pressed={account?.id === a.id} onClick={() => { setChosen(a.id); setOpen(false); }} style={glowOf(a.bankId)} className={`${row} ${account?.id === a.id ? 'border-peachDark' : 'border-peachLight opacity-70'}`}>
+                  {content(a)}
+                  {account?.id === a.id && <Check size={18} strokeWidth={3} className="shrink-0 text-peachDark" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -196,7 +216,7 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   }
 
   return (
-    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.buy')}</button>}>
       <div className="space-y-3">
         <div>
           <span className={label}>{t('stock.stock')}</span>
@@ -207,21 +227,13 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
           <DateInput compact value={date} onChange={setDate} />
         </div>
         <ModeToggle mode={mode} onChange={m => { setMode(m); setText(''); }} />
-        <label className="block">
-          <span className={label}>{mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`}</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
+        <BigInput title={mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} />
         <label className="block">
           <span className={label}>{t('stock.price')} ({currency})</span>
           <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
         {/* the other side of the sum, so a slip of a zero is easy to see */}
-        {pick && amount && price && (
-          <div className="flex justify-between text-sm font-bold">
-            <span className="text-textMuted">{t(mode === 'shares' ? 'stock.total' : 'stock.shares')}</span>
-            <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)}</span>
-          </div>
-        )}
+        {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
         {pick && <AccountSelect {...bank} />}
         {pick && pick.market !== 'hose' && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
@@ -274,31 +286,29 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
   }
 
   return (
-    <FullPageForm title={`${t('stock.sell')} ${lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={`${t('stock.sell')} ${lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.sell')}</button>}>
       <div className="space-y-3">
-        <div className="flex justify-between text-sm font-bold">
-          <span className="text-textMuted">{t('stock.owned')}</span>
-          <span className="tabular-nums text-app-text">{owned ? shareCount(owned) : ''}</span>
+        <div className={`flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+          <span className="flex-1 min-w-0">
+            <span className="block text-lg font-extrabold text-app-text">{lot.symbol}</span>
+            <span className="block text-xs text-textMuted">{marketName(lot.market)}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-xs font-bold text-textMuted">{t('stock.owned')}</span>
+            <span className="block text-sm font-extrabold tabular-nums text-app-text">{owned ? shareCount(owned) : ''}</span>
+          </span>
         </div>
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
         <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />
-        <label className="block">
-          <span className={label}>{mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`}</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
+        <BigInput title={mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
         <label className="block">
           <span className={label}>{t('stock.price')} ({currency})</span>
           <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
-        {shares && price && !tooMany && (
-          <div className="flex justify-between text-sm font-bold">
-            <span className="text-textMuted">{t(mode === 'shares' ? 'stock.total' : 'stock.shares')}</span>
-            <span className="tabular-nums text-peachDark">{mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)}</span>
-          </div>
-        )}
+        {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
         <AccountSelect {...bank} />
         {lot.market !== 'hose' && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}

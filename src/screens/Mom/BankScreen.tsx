@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { ArrowDown, ArrowLeftRight, CalendarClock, Check, ChevronDown, Landmark, Pencil, Percent, PiggyBank, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, CalendarClock, Check, ChevronDown, Pencil, Percent, PiggyBank, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
-import { BANK_COLORS, BANKS, type Bank, type Region } from '../../data/banks';
+import { BANKS, glowOf, type Bank, type Region } from '../../data/banks';
+import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
@@ -18,23 +19,6 @@ const SHOW_HISTORY: boolean = false;
 const REGIONS: Region[] = ['vn', 'sg']; // list order in the bank dropdown
 const bankOf = (id: string) => BANKS.find(b => b.id === id);
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
-const label = 'block mb-1 text-sm font-extrabold text-app-text';
-
-// small: inside a form row, where the normal plate would fill the whole box
-function Logo({ bank, small }: { bank?: Bank; small?: boolean }) {
-  // a white plate in every theme: the logos are drawn for a white background
-  return (
-    <span className={`shrink-0 ${small ? 'w-7 h-5 rounded' : 'w-10 h-7 rounded-md'} bg-[white] flex items-center justify-center overflow-hidden p-0.5`}>
-      {bank?.logo ? <img src={bank.logo} alt="" loading="lazy" className="max-w-full max-h-full object-contain" /> : <Landmark size={14} className="text-pageBottom" />}
-    </span>
-  );
-}
-
-// a soft glow behind the logo; a little white keeps navy visible on the dark card
-function glowOf(bankId: string) {
-  const color = BANK_COLORS[bankId];
-  return color ? { backgroundImage: `radial-gradient(75% 140px at 0% 0%, color-mix(in srgb, color-mix(in srgb, ${color}, white 15%) 55%, transparent), transparent)` } : undefined;
-}
 
 // a dropdown with a search box, banks grouped by region
 function BankSelect({ value, onChange }: { value?: Bank; onChange: (b: Bank) => void }) {
@@ -154,42 +138,8 @@ function AccountHero({ account, value, region }: { account: BankAccount; value: 
 function BigAmount({ region, text, onChange, sign = '', autoFocus }: { region: Region; text: string; onChange: (v: string) => void; sign?: string; autoFocus?: boolean }) {
   const { t } = useLang();
   const amount = parseAmount(text, region);
-  return (
-    <div className="rounded-2xl border border-peachLight bg-peachLight/50 px-4 py-4 text-center">
-      <label className="block">
-        <span className="text-xs font-extrabold uppercase text-textMuted">{t('bank.amount')} ({region === 'vn' ? 'VND' : 'SGD'})</span>
-        <input autoFocus={autoFocus} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => onChange(e.target.value)} placeholder="0" className="w-full bg-transparent text-center text-4xl font-extrabold tabular-nums text-app-text placeholder:text-textMuted outline-none" />
-      </label>
-      {/* the parsed number, so a slip of a zero is easy to see */}
-      {amount && <p className="text-sm font-bold text-peachDark">{sign}{formatMoney(amount, region)}</p>}
-    </div>
-  );
-}
-
-// the number the form leads to, set apart from the inputs
-function Result({ title, value }: { title: string; value: string }) {
-  return (
-    <div className="fade-in rounded-2xl border border-dashed border-peachDark px-4 py-3 text-center">
-      <p className="text-xs font-bold text-textMuted">{title}</p>
-      <p className="text-2xl font-extrabold tabular-nums text-peachDark">{value}</p>
-    </div>
-  );
-}
-
-// a short list of choices, all visible: one tap instead of a dropdown
-function Chips<T extends string | number>({ title, options, value, onChange, cols }: { title: string; options: [T, string][]; value: T; onChange: (v: T) => void; cols: string }) {
-  return (
-    <div role="group" aria-label={title}>
-      <span className={label}>{title}</span>
-      <div className={`grid ${cols} gap-2`}>
-        {options.map(([v, text]) => (
-          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  // the parsed number, so a slip of a zero is easy to see
+  return <BigInput autoFocus={autoFocus} title={`${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => onChange(e.target.value)} preview={amount ? `${sign}${formatMoney(amount, region)}` : undefined} />;
 }
 
 // a deposit, or (saving) a move of the account's own money to saving

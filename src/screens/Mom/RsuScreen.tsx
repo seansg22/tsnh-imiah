@@ -3,7 +3,7 @@ import { format, parseISO, subDays } from 'date-fns';
 import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
-import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
+import { cardShadow } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
@@ -12,9 +12,9 @@ import { record } from '../../lib/history';
 import { parseAmount } from '../../lib/momBank';
 import { getPrices, isVested, loadRsus, priceOn, resultOf, RSU_KEY, sellRsu, stockMoney, type Market, type Price, type Rsu } from '../../lib/momStock';
 import { SellForm, StockSelect } from './StockScreen';
+import { BigInput, label } from './formParts';
 
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
-const label = 'block mb-1 text-sm font-extrabold text-app-text';
 const today = () => dateValue(new Date().toISOString());
 const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
@@ -35,17 +35,14 @@ function RsuForm({ rsu, onSave, onClose }: { rsu?: Rsu; onSave: (r: Rsu) => void
   }
 
   return (
-    <FullPageForm title={t(rsu ? 'rsu.edit' : 'rsu.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t(rsu ? 'rsu.edit' : 'rsu.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t(rsu ? 'eat.save' : 'rsu.add')}</button>}>
       <div className="space-y-3">
         <div>
           <span className={label}>{t('stock.stock')}</span>
           <StockSelect value={pick} onChange={setPick} />
         </div>
-        <label className="block">
-          <span className={label}>{t('stock.shares')}</span>
-          <input inputMode="decimal" value={text} onChange={e => setText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          <span className="block mt-1 text-xs text-textMuted">{t('rsu.hint')}</span>
-        </label>
+        <BigInput title={t('stock.shares')} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
+        <p className="text-center text-xs text-textMuted">{t('rsu.hint')}</p>
         <div>
           <span className={label}>{t('rsu.vestDate')}</span>
           <DateInput compact value={date} onChange={setDate} min={`${year - 10}-01-01`} max={`${year + 10}-12-31`} />

@@ -100,3 +100,9 @@ export const BANK_COLORS: Record<string, string> = Object.fromEntries(
     '8a1538': 'vn-cimb sg-cimb sg-boc vn-bab sg-sc vn-dbs',
   }).flatMap(([color, ids]) => ids.split(' ').map(id => [id, `#${color}`])),
 );
+
+// a soft glow behind the logo, as a style; a little white keeps navy visible on the dark card
+export function glowOf(bankId: string) {
+  const color = BANK_COLORS[bankId];
+  return color ? { backgroundImage: `radial-gradient(75% 140px at 0% 0%, color-mix(in srgb, color-mix(in srgb, ${color}, white 15%) 55%, transparent), transparent)` } : undefined;
+}

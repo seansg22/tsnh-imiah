@@ -1,0 +1,55 @@
+// pieces shared by the Mom money forms
+import type { InputHTMLAttributes } from 'react';
+import { Landmark } from 'lucide-react';
+import type { Bank } from '../../data/banks';
+
+export const label = 'block mb-1 text-sm font-extrabold text-app-text';
+
+// small: inside a form row, where the normal plate would fill the whole box
+export function Logo({ bank, small }: { bank?: Bank; small?: boolean }) {
+  // a white plate in every theme: the logos are drawn for a white background
+  return (
+    <span className={`shrink-0 ${small ? 'w-7 h-5 rounded' : 'w-10 h-7 rounded-md'} bg-[white] flex items-center justify-center overflow-hidden p-0.5`}>
+      {bank?.logo ? <img src={bank.logo} alt="" loading="lazy" className="max-w-full max-h-full object-contain" /> : <Landmark size={14} className="text-pageBottom" />}
+    </span>
+  );
+}
+
+// a short list of choices, all visible: one tap instead of a dropdown
+export function Chips<T extends string | number>({ title, options, value, onChange, cols }: { title: string; options: [T, string][]; value: T; onChange: (v: T) => void; cols: string }) {
+  return (
+    <div role="group" aria-label={title}>
+      <span className={label}>{title}</span>
+      <div className={`grid ${cols} gap-2`}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// the one number the form is about, typed large
+export function BigInput({ title, preview, ...input }: InputHTMLAttributes<HTMLInputElement> & { title: string; preview?: string }) {
+  return (
+    <div className="rounded-2xl border border-peachLight bg-peachLight/50 px-4 py-4 text-center">
+      <label className="block">
+        <span className="text-xs font-extrabold uppercase text-textMuted">{title}</span>
+        <input {...input} placeholder="0" className="w-full bg-transparent text-center text-4xl font-extrabold tabular-nums text-app-text placeholder:text-textMuted outline-none" />
+      </label>
+      {preview && <p className="text-sm font-bold text-peachDark">{preview}</p>}
+    </div>
+  );
+}
+
+// the number the form leads to, set apart from the inputs
+export function Result({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="fade-in rounded-2xl border border-dashed border-peachDark px-4 py-3 text-center">
+      <p className="text-xs font-bold text-textMuted">{title}</p>
+      <p className="text-2xl font-extrabold tabular-nums text-peachDark">{value}</p>
+    </div>
+  );
+}
