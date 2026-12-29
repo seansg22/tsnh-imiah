@@ -10,9 +10,10 @@ export type Exercise = (typeof EXERCISES)[number];
 export const ACTIVE: Exercise[] = ['pushUps', 'squats', 'lunges'];
 export type Body = { weight: number; height: number; age: number }; // kg, cm, years
 // minutes: finish time, filled in by editing the record afterwards (0 = not filled)
-export type Workout = { at: string; walkKm: number; minutes: number } & Body & Record<Exercise, number>;
+// walkMinutes: only from a typed log, kept apart so that walking never slows down the next roll
+export type Workout = { at: string; walkKm: number; minutes: number; walkMinutes?: number } & Body & Record<Exercise, number>;
 
-export const EMPTY: Omit<Workout, 'at'> = { weight: 0, height: 0, age: 0, walkKm: 0, minutes: 0, pushUps: 0, pullUps: 0, squats: 0, lunges: 0 };
+export const EMPTY: Omit<Workout, 'at'> = { weight: 0, height: 0, age: 0, walkKm: 0, minutes: 0, walkMinutes: 0, pushUps: 0, pullUps: 0, squats: 0, lunges: 0 };
 
 const MET: Record<Exercise, number> = { pushUps: 3.8, pullUps: 3.8, squats: 3.0, lunges: 3.8 };
 const WALK_MET = 3.8;
@@ -68,4 +69,18 @@ export function rollWorkout(history: Workout[], day: string, rand: () => number 
   const over = total(reps) / MAX_REPS;
   if (over > 1) for (const k of EXERCISES) reps[k] = Math.floor(reps[k] / over / ROUND) * ROUND;
   return reps;
+}
+
+// One set typed in the detailed Add form. `value` is reps for an exercise; for a walk it is km, or km/h when `speed` is set.
+export type WorkoutSet = { kind: 'walk' | Exercise; min: number; value: number; speed?: boolean };
+
+export function addSet<T extends Omit<Workout, 'at'>>(w: T, { kind, min, value, speed }: WorkoutSet): T {
+  if (kind !== 'walk') return { ...w, [kind]: w[kind] + value, minutes: w.minutes + min };
+  const km = speed ? (value * min) / 60 : value;
+  return { ...w, walkKm: Math.round((w.walkKm + km) * 100) / 100, walkMinutes: (w.walkMinutes ?? 0) + min };
+}
+
+// full years between two YYYY-MM-DD days
+export function ageOn(birthday: string, day: string): number {
+  return Number(day.slice(0, 4)) - Number(birthday.slice(0, 4)) - (day.slice(5) < birthday.slice(5) ? 1 : 0);
 }

@@ -6,16 +6,21 @@ import { cardShadow } from '../../components/shared/cardStyle';
 export interface Tile { Icon: LucideIcon; label: string; value: number; unit: string; bar?: number } // bar: 0 to 1
 
 // same look as an IMIAH food diary card: stat tiles, tap to slide the detail open
-export function HistoryCard({ date, tiles, onEdit, onDelete, children }: { date: string; tiles: Tile[]; onEdit: () => void; onDelete: () => void; children: ReactNode }) {
+export function HistoryCard({ date, tiles, onEdit, onDelete, alwaysOpen, children }: { alwaysOpen?: boolean; date: string; tiles: Tile[]; onEdit: () => void; onDelete: () => void; children: ReactNode }) {
   const { t } = useLang();
-  const [isOpen, setOpen] = useState(false);
+  const [tapped, setOpen] = useState(false);
+  const isOpen = alwaysOpen || tapped;
   return (
-    <div onClick={() => setOpen(o => !o)} className={`fade-in cursor-pointer bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
+    <div onClick={() => setOpen(o => !o)} className={`fade-in ${alwaysOpen ? '' : 'cursor-pointer'} bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" aria-expanded={isOpen} className="flex flex-1 items-center gap-1 text-left text-sm font-bold text-app-text">
-          {date}
-          <ChevronDown size={16} strokeWidth={2.5} className={`text-textMuted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-        </button>
+        {alwaysOpen ? (
+          <span className="flex-1 text-sm font-bold text-app-text">{date}</span>
+        ) : (
+          <button type="button" aria-expanded={isOpen} className="flex flex-1 items-center gap-1 text-left text-sm font-bold text-app-text">
+            {date}
+            <ChevronDown size={16} strokeWidth={2.5} className={`text-textMuted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          </button>
+        )}
         <span className="flex items-center gap-3">
           <button onClick={e => { e.stopPropagation(); onEdit(); }} aria-label={t('eat.edit')} className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition">
             <Pencil size={16} strokeWidth={2} />

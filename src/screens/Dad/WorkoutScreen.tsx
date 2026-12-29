@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Check, Dices, Minus, Flame, Plus, Sparkles, Timer } from 'lucide-react';
+import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { ArrowLeftRight, Check, Dices, Minus, Flame, Plus, Sparkles, Timer } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
-import { cardShadow } from '../../components/shared/cardStyle';
 import { HistoryCard } from './HistoryCard';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { addEntry, atOfDate, dateValue } from '../../lib/dadFood';
-import { ACTIVE, EMPTY, EXERCISES, rollWorkout, ROUND, SESSION_MIN, START, workoutKcal, type Workout } from '../../lib/dadWorkout';
+import { ACTIVE, ageOn, EMPTY, EXERCISES, rollWorkout, ROUND, SESSION_MIN, START, addSet, workoutKcal, type Workout, type WorkoutSet } from '../../lib/dadWorkout';
 
-const BODY = [['weight', 'kg'], ['height', 'cm'], ['age', '']] as const;
+const BODY = [['weight', 'kg'], ['height', 'cm']] as const;
 type Field = Exclude<keyof Workout, 'at'>;
 const HISTORY_KEY = 'dad-workout-history';
+const BIRTHDAY_KEY = 'dad-birthday'; // YYYY-MM-DD
 const FILLER = 22; // numbers that fly by before the result
 const REEL_ROW = 34; // px, the inside of a h-9 box
 const REEL_MS = 1600; // the first reel; each next one lands 500ms later
@@ -90,16 +90,49 @@ function RepReel({ strip, ms, onDone }: { strip: number[]; ms: number; onDone?: 
   );
 }
 
+// keeps the typed text, so that "0", "0." and "0,8" are not wiped while typing (the value is still 0 then).
+// Not type="number": it drops the comma of a Vietnamese keyboard.
+function NumberInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number; onValue: (n: number) => void }) {
+  const [text, setText] = useState('');
+  const toNum = (s: string) => Number(s.replace(',', '.'));
+  return (
+    <input
+      {...props}
+      type="text"
+      placeholder="0"
+      value={toNum(text) === value ? text : value ? String(value) : ''}
+      onChange={e => {
+        if (!/^\d*[.,]?\d*$/.test(e.target.value)) return;
+        setText(e.target.value);
+        onValue(toNum(e.target.value) || 0);
+      }}
+    />
+  );
+}
+
 // one modal for a new record (date input, today by default) and an edit (the date cannot change)
-function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry: Workout; rolled?: boolean; isNew: boolean; history: Workout[]; onSave: (e: Workout) => void; onClose: () => void }) {
+function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose }: { birthday: string; entry: Workout; rolled?: boolean; isNew: boolean; history: Workout[]; onSave: (e: Workout) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const [draft, setDraft] = useState(entry);
   const [date, setDate] = useState(dateValue(entry.at));
-  const [error, setError] = useState<'gym.empty' | 'gym.needBody' | null>(null);
+  const [error, setError] = useState<'gym.empty' | 'gym.needBody' | 'gym.needBirthday' | null>(null);
   const [hasRolled, setRolled] = useState(rolled); // the button then says "Pick again"
   const [rolling, setRolling] = useState(false); // until the last reel lands
   const [spin, setSpin] = useState<{ id: number; strips: Partial<Record<Field, number[]>> }>({ id: 0, strips: {} });
   const done = useCallback(() => setRolling(false), []);
+  // the numbers can be edited directly, or built up by adding one set at a time
+  const [pending, setPending] = useState<WorkoutSet>({ kind: 'walk', min: 0, value: 0 }); // the one being typed
+  const ready = pending.value > 0 && (!pending.speed || pending.min > 0); // a speed needs its minutes
+
+  function typeSet(patch: Partial<WorkoutSet>) {
+    setError(null);
+    setPending(s => ({ ...s, ...patch }));
+  }
+
+  function confirmSet() {
+    setDraft(d => addSet(d, pending));
+    setPending(s => ({ ...s, min: 0, value: 0 }));
+  }
 
   // a record saved with a switched off exercise still shows it, so it can be edited
   const shown = EXERCISES.filter(k => ACTIVE.includes(k) || entry[k] > 0);
@@ -120,32 +153,41 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
   function setNum(k: Field, n: number) {
     setError(null);
     setSpin(sp => ({ ...sp, strips: { ...sp.strips, [k]: undefined } })); // a hand change drops the glow
-    setDraft(d => ({ ...d, [k]: Math.max(0, n || 0) }));
+    const v = Math.max(0, n || 0);
+    // the time box is the total; walking keeps its own part, so it never slows down the next roll.
+    // `minutes` can dip below 0 while typing, save() sorts that out
+    setDraft(d => ({ ...d, [k]: k === 'minutes' ? v - (d.walkMinutes ?? 0) : v }));
   }
+  const valueOf = (k: Field) => (k === 'minutes' ? draft.minutes + (draft.walkMinutes ?? 0) : draft[k] ?? 0);
 
   function save() {
     let at = isNew ? atOfDate(date, entry.at) : entry.at;
     // `at` is the record's id and a day can hold several records, so keep it unique
     while (isNew && history.some(x => x.at === at)) at = new Date(Date.parse(at) + 1).toISOString();
-    if (BODY.some(([k]) => !draft[k])) return setError('gym.needBody');
-    if (!draft.walkKm && EXERCISES.every(k => !draft[k])) return setError('gym.empty');
+    // a set typed but not confirmed still counts, so Save never drops it
+    const done = ready ? addSet(draft, pending) : draft;
+    if (BODY.some(([k]) => !done[k])) return setError('gym.needBody');
+    // an edit keeps the age it was saved with
+    const age = isNew && birthday ? ageOn(birthday, date) : done.age;
+    if (age <= 0) return setError('gym.needBirthday');
+    if (!done.walkKm && EXERCISES.every(k => !done[k])) return setError('gym.empty');
     // the very first record gets a beginner's finish time, an edit can change it
-    onSave({ ...draft, at, minutes: isNew && history.length === 0 ? SESSION_MIN : draft.minutes });
+    const total = done.minutes + (done.walkMinutes ?? 0);
+    const walkMinutes = done.walkKm ? Math.min(done.walkMinutes ?? 0, total) : 0;
+    const times = { minutes: total - walkMinutes, walkMinutes };
+    if (isNew && history.length === 0 && !total) times.minutes = SESSION_MIN;
+    onSave({ ...done, ...times, age, at });
   }
 
-  const box = 'h-9 min-w-0 rounded-lg border border-peachLight bg-cream text-app-text text-center text-sm font-semibold tabular-nums outline-none focus:border-peachDark [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none';
+  const box = 'h-9 min-w-0 rounded-lg border border-peachLight bg-cream text-app-text text-center text-sm font-semibold tabular-nums outline-none focus:border-peachDark';
   // a render function, not a component: a component declared here would remount (and lose focus) on every change
   const numInput = (k: Field, label: string, className: string, decimal?: boolean) => (
-    <input
-      type="number"
+    <NumberInput
       inputMode={decimal ? 'decimal' : 'numeric'}
-      step={decimal ? 'any' : 1}
-      min={0}
       aria-label={label}
-      value={draft[k] || ''}
-      placeholder="0"
+      value={valueOf(k)}
       disabled={rolling}
-      onChange={e => setNum(k, Number(e.target.value))}
+      onValue={n => setNum(k, n)}
       className={`${box} ${className}`}
     />
   );
@@ -154,7 +196,7 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
   // a button step is rounded so that decimals stay clean (1.1 + 0.5 is not 1.6000000000000001)
   const stepper = (k: Field, label: string, step: number, decimal?: boolean, reel?: ReactNode) => {
     const btn = (sign: 1 | -1, Icon: typeof Plus) => (
-      <button onClick={() => setNum(k, Math.round((draft[k] + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}>
+      <button onClick={() => setNum(k, Math.round((valueOf(k) + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}>
         <Icon size={16} strokeWidth={2.6} />
       </button>
     );
@@ -189,7 +231,7 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
         </div>
       }
     >
-      <div className={`bg-surface rounded-3xl p-3 flex flex-col gap-3 ${cardShadow}`}>
+      <div className="flex flex-col gap-3">
         <div>
           <span className="block mb-1 text-sm font-extrabold text-app-text">{t('eat.date')}</span>
           {isNew ? (
@@ -198,7 +240,7 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
             <div className="rounded-2xl border-2 border-peachLight px-3 py-2 text-sm font-bold text-textMuted">{formatDay(entry.at, lang)}</div>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {BODY.map(([k, unit]) => (
             <div key={k}>
               <span className="block mb-1 text-sm font-extrabold text-app-text whitespace-nowrap">{t(`gym.${k}`)}{unit && ` (${unit})`}</span>
@@ -206,15 +248,60 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
             </div>
           ))}
         </div>
-        <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
         {shown.map((k, i) =>
           stepper(k, t(`gym.${k}`), STEP, false, spin.strips[k] && (
             <RepReel key={spin.id} strip={spin.strips[k]} ms={REEL_MS + i * 500} onDone={i === shown.length - 1 ? done : undefined} />
           )),
         )}
         {stepper('walkKm', `${t('gym.walk')} (km)`, WALK_STEP, true)}
-        {!isNew && stepper('minutes', `${t('gym.minutes')} (${t('gym.min')})`, MIN_STEP, true)}
-        <div className="text-center text-sm font-extrabold text-peachDark">{t('gym.burned', { kcal: rolling ? '-' : workoutKcal(draft) })}</div>
+        {stepper('minutes', `${t('gym.minutes')} (${t('gym.min')})`, MIN_STEP, true)}
+        {(() => {
+          const cell = (key: 'min' | 'value', label: string, unit: ReactNode) => (
+            <div className="flex-1 min-w-0 h-10 flex items-center pr-1.5 rounded-xl bg-surface text-app-text text-base font-extrabold tabular-nums border border-transparent focus-within:border-peachDark">
+              <NumberInput
+                inputMode="decimal"
+                aria-label={label}
+                value={pending[key]}
+                onValue={n => typeSet({ [key]: n })}
+                className="w-full min-w-0 bg-transparent text-center outline-none"
+              />
+              {unit}
+            </div>
+          );
+          const unitText = (text: string) => <span className="pr-1.5 text-xs font-bold text-textMuted">{text}</span>;
+          const speedUnit = pending.speed ? 'km/h' : 'km';
+          return (
+            <div className="flex flex-col gap-3 pt-2">
+              <div role="group" aria-label={t('gym.setType')} className="grid grid-cols-2 gap-3">
+                {(['walk', ...shown] as const).map(kind => (
+                  <button
+                    key={kind}
+                    onClick={() => kind !== pending.kind && typeSet({ kind, value: 0, speed: false })}
+                    aria-pressed={pending.kind === kind}
+                    className={`min-h-9 px-2 py-1 rounded-xl text-xs font-extrabold transition ${pending.kind === kind ? 'bg-gradient-to-b from-peachMid to-peachDark text-white' : 'bg-surface text-textMuted'}`}
+                  >
+                    {t(`gym.${kind}`)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-3">
+                {cell('min', t('gym.time'), unitText(t('gym.min')))}
+                {pending.kind === 'walk'
+                  ? cell('value', speedUnit, (
+                      <button onClick={() => typeSet({ speed: !pending.speed })} aria-label={t('gym.switchUnit')} className="shrink-0 h-7 w-12 rounded-md bg-peachLight text-peachDark text-xs font-extrabold flex items-center justify-center gap-0.5">
+                        {speedUnit}
+                        <ArrowLeftRight size={10} strokeWidth={2.6} />
+                      </button>
+                    ))
+                  : cell('value', t('gym.reps'), unitText(t('gym.reps')))}
+              </div>
+              <button onClick={confirmSet} disabled={!ready || rolling} className="h-9 rounded-full bg-peachLight text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-40">
+                <Plus size={14} strokeWidth={2.6} />
+                {t('gym.addSet')}
+              </button>
+            </div>
+          );
+        })()}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
@@ -227,6 +314,14 @@ export function WorkoutScreen() {
   const [deleteAt, setDeleteAt] = useState<string | null>(null); // the entry waiting for "are you sure"
   const [history, setHistory] = useState<Workout[]>(loadHistory);
 
+  const [birthday, setBirthday] = useState(() => {
+    try { return localStorage.getItem(BIRTHDAY_KEY) ?? ''; } catch { return ''; }
+  });
+  function saveBirthday(v: string) {
+    setBirthday(v);
+    try { localStorage.setItem(BIRTHDAY_KEY, v); } catch { /* private mode: it just won't persist */ }
+  }
+
   useEffect(() => {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
   }, [history]);
@@ -235,7 +330,7 @@ export function WorkoutScreen() {
   function add() {
     const at = new Date().toISOString();
     const reps = rollWorkout(history, dateValue(at));
-    setForm({ isNew: true, rolled: true, entry: { ...EMPTY, ...history[0], ...reps, minutes: 0, at } });
+    setForm({ isNew: true, rolled: true, entry: { ...EMPTY, ...history[0], ...reps, minutes: 0, walkMinutes: 0, at } });
   }
 
   return (
@@ -243,6 +338,14 @@ export function WorkoutScreen() {
       <div className="fade-in px-4 pt-6 pb-32">
         <h1 className="text-2xl font-extrabold text-app-text">{t('nav.dadWorkout')}</h1>
         <p className="text-sm text-textMuted mt-1">{t('gym.subtitle')}</p>
+
+        <div className="mt-3">
+          <span className="block mb-1 text-sm font-extrabold text-app-text">
+            {t('gym.birthday')}
+            {birthday && ` (${ageOn(birthday, dateValue(new Date().toISOString()))} ${t('gym.years')})`}
+          </span>
+          <DateInput compact value={birthday} onChange={saveBirthday} min="1930-01-01" />
+        </div>
 
         <button
           onClick={add}
@@ -259,10 +362,11 @@ export function WorkoutScreen() {
               {history.map(e => (
                 <HistoryCard
                   key={e.at}
+                  alwaysOpen
                   date={formatDay(e.at, lang)}
                   tiles={[
                     { Icon: Flame, label: t('gym.burnedLabel'), value: workoutKcal(e), unit: 'kcal' },
-                    { Icon: Timer, label: t('gym.time'), value: e.minutes, unit: t('gym.min') },
+                    { Icon: Timer, label: t('gym.time'), value: e.minutes + (e.walkMinutes ?? 0), unit: t('gym.min') },
                   ]}
                   onEdit={() => setForm({ entry: e, isNew: false })}
                   onDelete={() => setDeleteAt(e.at)}
@@ -295,6 +399,7 @@ export function WorkoutScreen() {
           rolled={form.rolled}
           isNew={form.isNew}
           history={history}
+          birthday={birthday}
           onClose={() => setForm(null)}
           onSave={entry => {
             setHistory(h => (form.isNew ? addEntry(h, entry) : h.map(x => (x.at === entry.at ? entry : x))));

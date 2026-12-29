@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY, EXERCISES, MAX_REPS, rollWorkout, START, workoutKcal } from './dadWorkout';
+import { EMPTY, EXERCISES, MAX_REPS, rollWorkout, START, addSet, ageOn, workoutKcal } from './dadWorkout';
 
 const body = { weight: 80, height: 170, age: 35 }; // resting 1692.5 kcal/day
 
@@ -72,5 +72,24 @@ describe('rollWorkout', () => {
   it('reads a record saved before finish time existed', () => {
     const old = JSON.parse(JSON.stringify({ ...done(19, 30), minutes: undefined })); // no `minutes` key
     expect(roll([{ ...EMPTY, ...old }]).pushUps).toBe(30);
+  });
+});
+
+describe('addSet', () => {
+  it('adds walking (by distance or speed) and exercises onto what is there', () => {
+    const sets = [
+      { kind: 'walk' as const, min: 12, value: 3.5, speed: true },
+      { kind: 'walk' as const, min: 12, value: 0.8 },
+      { kind: 'walk' as const, min: 23, value: 1.5 },
+      { kind: 'lunges' as const, min: 3, value: 40 },
+    ];
+    expect(sets.reduce(addSet, { ...EMPTY, lunges: 10 })).toEqual({ ...EMPTY, lunges: 50, walkKm: 3, walkMinutes: 47, minutes: 3 });
+  });
+});
+
+describe('ageOn', () => {
+  it('counts a year only from the birthday on', () => {
+    expect(ageOn('1995-12-30', '2026-12-29')).toBe(30);
+    expect(ageOn('1995-12-29', '2026-12-29')).toBe(31);
   });
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, Dices, Flame, Plus, Search, Sparkles, Sunrise, Sun, X } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
-import { cardShadow, pageBg } from '../../components/shared/cardStyle';
+import { pageBg } from '../../components/shared/cardStyle';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
 import { HistoryCard } from './HistoryCard';
@@ -293,7 +293,7 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
           </button>
         </div>
 
-        <div className={`mt-3 bg-surface rounded-3xl p-3 flex flex-col gap-3 ${cardShadow}`}>
+        <div className="mt-3 flex flex-col gap-3">
           <div>
             <span className="flex items-center gap-2 mb-1 text-sm font-extrabold text-app-text">
               <Calendar size={15} strokeWidth={2.2} className="text-peachDark" />
@@ -307,10 +307,8 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
               </div>
             )}
           </div>
-          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
           {pick({ label: t('eat.morning'), Icon: Sunrise, field: 'morning', list: MORNING })}
           {pick({ label: t('eat.drink'), Icon: Coffee, field: 'morningDrink', list: MORNING_DRINKS, optional: true })}
-          <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
           {pick({ label: t('eat.lunch'), Icon: Sun, field: 'lunch', list: LUNCH })}
           {pick({ label: t('eat.drink'), Icon: Coffee, field: 'lunchDrink', list: LUNCH_DRINKS, optional: true })}
           <div className={`text-center text-sm font-extrabold ${!rolling && total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
