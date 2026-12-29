@@ -70,9 +70,19 @@ describe('overallOf', () => {
   });
 
   it('lists what comes in the next 12 months, soonest first', () => {
-    expect(o.events.map(e => [e.kind, e.date])).toEqual([
-      ['interest', '2027-01-01'], ['salary', '2027-01-28'], ['vest', '2027-03-01'], ['saving', '2027-04-01'],
+    expect(o.events.slice(0, 5).map(e => [e.kind, e.date])).toEqual([
+      ['interest', '2027-01-01'], ['salary', '2027-01-28'], ['interest', '2027-02-01'], ['salary', '2027-02-28'], ['interest', '2027-03-01'],
     ]);
+    expect(o.events.filter(e => e.kind === 'vest').map(e => e.date)).toEqual(['2027-03-01']);
+    expect(o.events.filter(e => e.kind === 'saving').map(e => e.date)).toEqual(['2027-04-01']);
+  });
+
+  it('repeats fixed income and interest every month, a daily rule once a month', () => {
+    const dates = (kind: string) => o.events.filter(e => e.kind === kind).map(e => e.date);
+    expect([dates('salary').length, dates('salary').at(-1)]).toEqual([12, '2027-12-28']);
+    const daily = overallOf({ ...data, accounts: [{ ...account, interest: { ...account.interest!, every: 'day' } }] }, rates, '2026-12-29', 'sgd');
+    const paid = daily.events.filter(e => e.kind === 'interest').map(e => e.date);
+    expect([paid.length, paid[0], paid[1]]).toEqual([12, '2026-12-30', '2027-01-01']);
   });
 
   it('counts stock profit: sold in full, held over a year as a yearly average, a loss takes away', () => {

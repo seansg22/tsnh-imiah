@@ -1,6 +1,6 @@
-import { addMonths, differenceInCalendarDays, differenceInCalendarMonths, format, parseISO } from 'date-fns';
+import { addMonths, differenceInCalendarDays, differenceInCalendarMonths, endOfMonth, format, parseISO } from 'date-fns';
 import { BANKS, type Region } from '../data/banks';
-import { balance, interestOf, maturityOf, nextDue, openSavings, total, type BankAccount } from './momBank';
+import { balance, interestOf, maturityOf, nextDue, openSavings, total, type BankAccount, type Schedule } from './momBank';
 import type { Category, Expense } from './momExpense';
 import { isVested, tradesOf, type Lot, type Market, type Rsu } from './momStock';
 
@@ -60,6 +60,13 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
   const until = format(addMonths(parseISO(today), 12), 'yyyy-MM-dd');
   const since = format(addMonths(parseISO(today), -12), 'yyyy-MM-dd');
 
+  // the pay date of a rule in each of the next 12 months. A daily or weekly one gets one entry a month
+  const payDates = (r: Schedule) => {
+    const dates: string[] = [];
+    for (let d = nextDue(r, today); d <= until && dates.length < 12; d = nextDue(r, format(endOfMonth(parseISO(d)), 'yyyy-MM-dd'))) dates.push(d);
+    return dates;
+  };
+
   for (const a of accounts) {
     const bank = BANKS.find(b => b.id === a.bankId);
     const region = bank?.region ?? 'sg';
@@ -75,14 +82,14 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     for (const i of a.incomes ?? []) {
       monthly.salary += conv(i.amount);
       add('salary', i.name || name, conv(i.amount), undefined, undefined, undefined, currency);
-      events.push({ key: i.id, date: nextDue(i, today), kind: 'salary', name: i.name || name, amount: i.amount, currency });
+      for (const date of payDates(i)) events.push({ key: `${i.id}-${date}`, date, kind: 'salary', name: i.name || name, amount: i.amount, currency });
     }
     if (a.interest && money > 0) {
       const perMonth = (money * a.interest.rate) / 1200;
       monthly.interest += conv(perMonth);
       add('interest', name, conv(perMonth), undefined, undefined, a.bankId, currency);
-      // ponytail: shows one month of interest, even for a daily or weekly rule
-      events.push({ key: a.interest.id, date: nextDue(a.interest, today), kind: 'interest', name, amount: perMonth, currency });
+      // ponytail: every month shows today's balance, no compounding; a daily or weekly rule shows a month's total
+      for (const date of payDates(a.interest)) events.push({ key: `${a.interest.id}-${date}`, date, kind: 'interest', name, amount: perMonth, currency });
     }
     for (const s of open) {
       const date = maturityOf(s);

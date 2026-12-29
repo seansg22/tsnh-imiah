@@ -27,7 +27,6 @@ const PARTS = [
   { key: 'rsu', stroke: 'stroke-chart4', fill: 'bg-chart4' },
 ] as const;
 const SOURCES = ['salary', 'interest', 'savingInterest', 'vest', 'gain'] as const;
-const EVENT_ICONS = { saving: PiggyBank, salary: Wallet, interest: Percent, vest: Gift };
 const SOURCE_ICONS = { salary: Wallet, interest: Percent, savingInterest: PiggyBank, vest: Gift, gain: TrendingUp };
 const card = `rounded-2xl border border-peachLight bg-surface p-4 ${cardShadow}`;
 const heading = 'text-sm font-extrabold text-app-text';
@@ -360,18 +359,20 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
             <h2 className={`${heading} capitalize`}>{day(`${month}-01`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { month: 'long', year: 'numeric' })}</h2>
             <ul className="mt-2 border-t border-peachLight pt-1">
               {o.events.filter(e => e.date.startsWith(month)).map(e => {
-                const Icon = EVENT_ICONS[e.kind];
                 return (
-                  <li key={`${e.kind}-${e.key}`} className="flex items-center gap-3 py-2 last:pb-0">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-peachLight/60 text-base font-extrabold text-app-text">{day(e.date).getDate()}</span>
+                  <li key={`${e.kind}-${e.key}`} className="flex items-start gap-2.5 py-3 last:pb-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-peachLight/60 text-base font-extrabold text-app-text">{day(e.date).getDate()}</span>
+                    {/* two lines of their own: a long date below must not squeeze the name above */}
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1 text-xs font-extrabold text-app-text">
-                        <Icon size={13} className="shrink-0 text-peachDark" />
-                        <span className="break-words">{title(e)}</span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-words text-xs font-bold text-app-text">{title(e)}</span>
+                        <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">+{money(e.amount, e.currency)}</span>
                       </span>
-                      <span className="block break-words text-[11px] text-textMuted">{when(e)} · {e.name}</span>
+                      <span className="mt-0.5 flex justify-between gap-2 text-[11px] text-textMuted">
+                        <span className="min-w-0 break-words">{e.name}</span>
+                        <span className="whitespace-nowrap">{when(e)}</span>
+                      </span>
                     </span>
-                    <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">+{money(e.amount, e.currency)}</span>
                   </li>
                 );
               })}
