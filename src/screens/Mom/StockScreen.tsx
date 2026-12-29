@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
-import { Check, ChevronDown, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Circle, Plus, Search, Square, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -12,7 +12,7 @@ import { record } from '../../lib/history';
 import { BANKS, glowOf } from '../../data/banks';
 import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { balance, formatMoney, loadAccounts, parseAmount, plain, postDue } from '../../lib/momBank';
-import { getPrices, loadHoldings, loadLots, priceOn, resultOf, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
+import { getPrices, historyOf, loadHoldings, loadLots, priceOn, searchStocks, sellLot, STOCK_KEY, stockMoney, tradesOf, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/momStock';
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
@@ -110,8 +110,8 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
 }
 
 // the accounts money can move through: VN banks for HOSE, Singapore banks for the US markets
-function useAccount(market: Market | undefined, initial?: string) {
-  const [chosen, setChosen] = useState(initial);
+function useAccount(market: Market | undefined, pickOnly = true) {
+  const [chosen, setChosen] = useState<string>();
   const [lots] = useState(loadHoldings);
   const region = market === 'hose' ? 'vn' : 'sg';
   const accounts = market ? loadAccounts().flatMap(a => {
@@ -121,8 +121,8 @@ function useAccount(market: Market | undefined, initial?: string) {
     // with the income and interest that came due, also when the Bank page was not opened yet
     return [{ id: a.id, bankId: bank.id, bank, name: a.name || bank.name, left: balance(postDue(a, today(), region, trades), trades) }];
   }) : [];
-  // the only one is picked already
-  const account = accounts.find(a => a.id === chosen) ?? (accounts.length === 1 ? accounts[0] : undefined);
+  // the only one is picked already, when pickOnly
+  const account = accounts.find(a => a.id === chosen) ?? (pickOnly && accounts.length === 1 ? accounts[0] : undefined);
   return { region, accounts, account, setChosen } as const;
 }
 
@@ -266,7 +266,7 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
   const shares = all ? owned : mode === 'shares' ? input : input && price ? input / price : null;
   const tooMany = !!shares && !!owned && shares > owned + 0.0001;
   const badDate = date < lot.date || date > today();
-  const bank = useAccount(lot.market, lot.accountId); // back to the account that paid, unless changed
+  const bank = useAccount(lot.market, false); // where the money goes is always the user's choice
   const [sgdText, setSgdText] = useState('');
   const received = lot.market === 'hose' ? shares && price && Math.round(shares * price) : parseAmount(sgdText, 'sg');
   const error = tooMany ? 'stock.tooMany' // shown right away, not only on save
@@ -317,80 +317,117 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
   );
 }
 
-// price line; the buy day has a vertical line, a dot at the price paid and a label
-function Chart({ prices, buyDate, buyPrice, up, label: text }: { prices: Price[]; buyDate: string; buyPrice: number; up: boolean; label: string }) {
-  const values = [...prices.map(p => p.price), buyPrice];
+interface Trade { date: string; price: number; sell?: boolean }
+
+// price line with a circle on every buy and a square on every sale
+function Chart({ prices, marks, avg, up, label: text }: { prices: Price[]; marks: Trade[]; avg: number; up: boolean; label: string }) {
+  const values = [...prices.map(p => p.price), ...marks.map(m => m.price), avg];
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
-  const x = (i: number) => 5 + (i / Math.max(1, prices.length - 1)) * 310;
-  const y = (v: number) => 24 + (1 - (v - min) / span) * 70; // the top is kept free for the label
-  const buy = Math.max(0, prices.findLastIndex(p => p.date <= buyDate));
+  const x = (i: number) => 6 + (i / Math.max(1, prices.length - 1)) * 308;
+  const y = (v: number) => 8 + (1 - (v - min) / span) * 84;
 
   return (
     <svg viewBox="0 0 320 100" role="img" aria-label={text} className={`mt-2 w-full ${up ? 'text-peachDark' : 'text-red-500'}`}>
-      <line x1="5" x2="315" y1={y(buyPrice)} y2={y(buyPrice)} stroke="currentColor" strokeDasharray="4 4" opacity="0.4" />
-      <line x1={x(buy)} x2={x(buy)} y1="16" y2="96" className="stroke-textMuted" strokeDasharray="2 3" />
+      <line x1="6" x2="314" y1={y(avg)} y2={y(avg)} stroke="currentColor" strokeDasharray="4 4" opacity="0.4" />
       <polyline points={prices.map((p, i) => `${x(i)},${y(p.price)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={x(buy)} cy={y(buyPrice)} r="4.5" className="fill-surface stroke-app-text" strokeWidth="2" />
-      {/* grows toward the middle, so it is never cut at an edge */}
-      <text x={x(buy)} y="11" textAnchor={x(buy) < 110 ? 'start' : x(buy) > 210 ? 'end' : 'middle'} className="fill-app-text text-[11px] font-bold">{text}</text>
+      {marks.map((m, i) => {
+        const cx = x(Math.max(0, prices.findLastIndex(p => p.date <= m.date)));
+        return m.sell
+          ? <rect key={i} x={cx - 4} y={y(m.price) - 4} width="8" height="8" className="fill-app-text stroke-surface" strokeWidth="1.5" />
+          : <circle key={i} cx={cx} cy={y(m.price)} r="4.5" className="fill-surface stroke-app-text" strokeWidth="2" />;
+      })}
     </svg>
   );
 }
 
-function LotCard({ lot, onSell, onDelete }: { lot: Lot; onSell: () => void; onDelete: () => void }) {
+// one stock code: all its buys and sales
+function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot) => void; onDelete: (ids: string[]) => void }) {
   const { t, lang } = useLang();
   const [prices, setPrices] = useState<Price[]>();
-  const end = lot.sold?.date ?? today();
+  const [openRow, setOpenRow] = useState(''); // the buy showing its actions
+  const { market, symbol } = lots[0];
+  const first = lots.map(l => l.date).sort()[0];
+  const end = today();
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
   useEffect(() => {
     // at least a month of line, even for a stock bought today
     const monthAgo = format(subDays(parseISO(end), 30), 'yyyy-MM-dd');
-    getPrices(lot.market, lot.symbol, lot.date < monthAgo ? lot.date : monthAgo, end).then(setPrices);
-  }, [lot.market, lot.symbol, lot.date, end]);
+    getPrices(market, symbol, first < monthAgo ? first : monthAgo, end).then(setPrices);
+  }, [market, symbol, first, end]);
 
-  const r = prices && resultOf(lot, prices);
-  const up = !r || r.profit >= 0;
-  const line = (name: string, value: string) => (
-    <div className="flex justify-between gap-2 text-xs">
-      <span className="text-textMuted">{name}</span>
-      <span className="font-bold tabular-nums text-app-text">{value}</span>
+  const h = prices && historyOf(lots, prices);
+  const up = !h || h.profit >= 0;
+  const money = (n: number) => stockMoney(n, market);
+  const stat = (name: string, value: string) => (
+    <div>
+      <dt className="text-[11px] text-textMuted">{name}</dt>
+      <dd className="text-sm font-extrabold tabular-nums text-app-text">{value}</dd>
     </div>
   );
+  // written like the money of the market, so 1.119 is never read as one share
+  const count = (n: number) => n.toLocaleString(market === 'hose' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 4 });
+  // newest first
+  const rows = h && [...h.buys].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
-      <div className="flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="truncate text-sm font-extrabold text-app-text">{lot.symbol}</p>
-          <p className="truncate text-xs text-textMuted">{marketName(lot.market)} · {day(lot.date)}</p>
-        </div>
-        {lot.sold && <span className="rounded-full bg-peachLight px-2 py-0.5 text-[11px] font-bold text-app-text">{t('stock.sold')}</span>}
-        <button onClick={onDelete} aria-label={t('eat.delete')} className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition">
-          <Trash2 size={16} strokeWidth={2} />
-        </button>
-      </div>
-      {prices && r && (
+      <p className="truncate text-sm font-extrabold text-app-text">{symbol}</p>
+      {prices && h && rows && (
         <>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-app-text">{stockMoney(r.value, lot.market)}</p>
+          <p className="mt-2 text-[11px] text-textMuted">{t('stock.value')}</p>
+          <p className="text-2xl font-extrabold tabular-nums text-app-text">{money(h.held * prices[prices.length - 1].price)}</p>
           <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
-            {up ? '+' : '-'}{stockMoney(Math.abs(r.profit), lot.market)} ({up ? '+' : ''}{r.percent.toFixed(2)}%)
+            {up ? '+' : '-'}{money(Math.abs(h.profit))} ({up ? '+' : ''}{h.percent.toFixed(2)}%)
           </p>
-          <Chart prices={prices} buyDate={lot.date} buyPrice={r.buyPrice} up={up} label={`${t('stock.bought')} ${day(lot.date)} · ${stockMoney(r.buyPrice, lot.market)}`} />
-          <div className="mt-2 space-y-1">
-            {line(t('stock.invested'), stockMoney(lot.amount, lot.market))}
-            {line(t('stock.shares'), r.shares.toLocaleString('en-US', { maximumFractionDigits: 4 }))}
-            {line(t('stock.buyPrice'), stockMoney(r.buyPrice, lot.market))}
-            {line(t(lot.sold ? 'stock.sellPrice' : 'stock.nowPrice'), stockMoney(r.price, lot.market))}
-            {lot.sold && line(t('stock.sellDate'), day(lot.sold.date))}
+          <Chart
+            prices={prices}
+            marks={h.marks}
+            avg={h.cost / h.held}
+            up={up}
+            label={`${symbol}: ${t('stock.bought')}, ${t('stock.sold')}`}
+          />
+          <div className="mt-1 flex justify-center gap-4 text-[11px] font-bold text-textMuted">
+            <span className="flex items-center gap-1"><Circle size={9} strokeWidth={3} className="text-app-text" />{t('stock.bought')}</span>
+            <span className="flex items-center gap-1"><Square size={9} fill="currentColor" className="text-app-text" />{t('stock.sold')}</span>
           </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-peachLight/50 px-3 py-2.5">
+            {stat(t('stock.shares'), count(h.held))}
+            {stat(t('stock.invested'), money(h.cost))}
+            {stat(t('stock.avgPrice'), money(h.cost / h.held))}
+            {stat(t('stock.nowPrice'), money(prices[prices.length - 1].price))}
+          </dl>
+          <ul className="mt-2 divide-y divide-peachLight">
+            {rows.map(row => (
+              <li key={row.ids[0]}>
+                <button type="button" aria-expanded={openRow === row.ids[0]} onClick={() => setOpenRow(o => (o === row.ids[0] ? '' : row.ids[0]))} className="flex w-full items-center gap-2.5 py-2 text-left">
+                  {/* the same shape as on the chart */}
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-peachLight text-app-text">
+                    <Circle size={10} strokeWidth={3} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xs font-extrabold text-app-text">{t('stock.bought')} {count(row.shares)}</span>
+                    <span className="block text-[11px] tabular-nums text-textMuted">{day(row.date)} · {money(row.price)}</span>
+                  </span>
+                  <span className="text-xs font-extrabold tabular-nums text-app-text">{money(row.shares * row.price)}</span>
+                  <ChevronDown size={14} className={`shrink-0 text-textMuted transition-transform ${openRow === row.ids[0] ? 'rotate-180' : ''}`} />
+                </button>
+                {openRow === row.ids[0] && (
+                  <div className="fade-in flex justify-end gap-2 pb-2">
+                    <button onClick={() => onDelete(row.ids)} className="flex h-8 items-center gap-1.5 rounded-full border border-peachLight px-3 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
+                      <Trash2 size={13} />
+                      {t('eat.delete')}
+                    </button>
+                    <button onClick={() => onSell(row.open)} className="h-8 rounded-full bg-peachDark px-5 text-[11px] font-extrabold text-pageBottom active:scale-95 transition-transform">
+                      {t('stock.sell')}
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </>
-      )}
-      {!lot.sold && (
-        <button onClick={onSell} className="mt-3 w-full h-10 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold active:scale-95 transition-transform">
-          {t('stock.sell')}
-        </button>
       )}
     </div>
   );
@@ -400,7 +437,8 @@ export function StockScreen() {
   const { t } = useLang();
   const [lots, setLots] = useState(loadLots);
   const [form, setForm] = useState<'buy' | Lot | null>(null); // a lot: selling it
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [filter, setFilter] = useState<Market | 'all'>('all');
 
   // a cloud sync may change the saved data while this page is open
   useEffect(() => {
@@ -418,8 +456,17 @@ export function StockScreen() {
     setForm(null);
   }
 
-  // holding first, then sold; newest buy first in each
-  const sorted = [...lots].sort((a, b) => Number(!!a.sold) - Number(!!b.sold) || b.date.localeCompare(a.date));
+  // one card per stock code still held, newest buy first. A sold out one is not shown.
+  const codes = new Map<string, Lot[]>();
+  for (const lot of [...lots].sort((a, b) => b.date.localeCompare(a.date))) {
+    const key = `${lot.market}:${lot.symbol}`;
+    codes.set(key, [...(codes.get(key) ?? []), lot]);
+  }
+  const sorted = [...codes.values()].filter(g => g.some(l => !l.sold));
+
+  // only exchanges with stocks; back to all when the chosen one gets empty
+  const held = MARKETS.filter(m => sorted.some(g => g[0].market === m.key));
+  const shown = held.filter(m => m.key === filter);
 
   return (
     <>
@@ -434,14 +481,27 @@ export function StockScreen() {
             {t('mom.add')}
           </button>
         </div>
-        <div className="mt-5 flex flex-col gap-2">
-          {sorted.map(lot => <LotCard key={lot.id} lot={lot} onSell={() => setForm(lot)} onDelete={() => setDeleteId(lot.id)} />)}
-        </div>
+        {held.length > 0 && (
+          <div className="mt-4">
+            <Chips<Market | 'all'> title={t('stock.exchange')} hideTitle cols="grid-cols-4" value={shown.length ? filter : 'all'} onChange={setFilter} options={[['all', t('stock.all')], ...held.map((m): [Market, string] => [m.key, m.name])]} />
+          </div>
+        )}
+        {(shown.length ? shown : held).map(m => {
+          const group = sorted.filter(g => g[0].market === m.key);
+          return (
+            <section key={m.key} className="mt-5">
+              <h2 className="mb-2 text-xs font-extrabold text-textMuted">{m.name}</h2>
+              <div className="flex flex-col gap-2">
+                {group.map(g => <StockCard key={g[0].symbol} lots={g} onSell={setForm} onDelete={setDeleteIds} />)}
+              </div>
+            </section>
+          );
+        })}
       </div>
-      {deleteId && (
+      {deleteIds && (
         <ConfirmDialog
-          onConfirm={() => { update(list => list.filter(x => x.id !== deleteId)); setDeleteId(null); }}
-          onCancel={() => setDeleteId(null)}
+          onConfirm={() => { update(list => list.filter(x => !deleteIds.includes(x.id))); setDeleteIds(null); }}
+          onCancel={() => setDeleteIds(null)}
         />
       )}
       {form === 'buy' && <BuyForm onClose={() => setForm(null)} onSave={lot => update(list => [...list, lot])} />}

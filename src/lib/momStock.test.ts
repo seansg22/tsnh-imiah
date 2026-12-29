@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPrices, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow } from './momStock';
+import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow } from './momStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -7,6 +7,13 @@ const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price:
 describe('momStock', () => {
   it('values an open lot at the latest price', () => {
     expect(resultOf(lot, prices)).toMatchObject({ shares: 10, value: 1200, profit: 200, percent: 20 });
+  });
+
+  it('counts only the shares still held', () => {
+    const h = historyOf(sellLot(lot, 0.4, { date: '2026-01-05', price: 120 }, '2'), prices);
+    expect(h.buys).toMatchObject([{ ids: ['1'], shares: 6, amount: 600, open: { id: '1' } }]);
+    expect(h.marks).toHaveLength(3); // both pieces' buy and the sale
+    expect(h).toMatchObject({ held: 6, cost: 600, profit: 120, percent: 20 });
   });
 
   it('values a sold lot at the sell price', () => {

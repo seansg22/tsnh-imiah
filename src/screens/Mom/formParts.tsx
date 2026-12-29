@@ -16,10 +16,10 @@ export function Logo({ bank, small }: { bank?: Bank; small?: boolean }) {
 }
 
 // a short list of choices, all visible: one tap instead of a dropdown
-export function Chips<T extends string | number>({ title, options, value, onChange, cols }: { title: string; options: [T, string][]; value: T; onChange: (v: T) => void; cols: string }) {
+export function Chips<T extends string | number>({ title, options, value, onChange, cols, hideTitle }: { title: string; hideTitle?: boolean; options: [T, string][]; value: T; onChange: (v: T) => void; cols: string }) {
   return (
     <div role="group" aria-label={title}>
-      <span className={label}>{title}</span>
+      {!hideTitle && <span className={label}>{title}</span>}
       <div className={`grid ${cols} gap-2`}>
         {options.map(([v, text]) => (
           <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>

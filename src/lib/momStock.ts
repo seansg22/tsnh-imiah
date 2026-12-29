@@ -64,6 +64,33 @@ export function sellLot(lot: Lot, part: number, sold: Sold, newId: string): Lot[
   return [{ ...lot, amount: kept, paid: keptPaid }, { ...lot, id: newId, amount, paid, sold }];
 }
 
+// one stock code. Only what is still held counts: buys (the remaining shares of each), cost and profit.
+// marks: every buy and sale, for the chart. A part sale splits a lot, so pieces with the same day,
+// price and account are one buy.
+export function historyOf(lots: Lot[], prices: Price[]) {
+  const buys = new Map<string, { ids: string[]; date: string; price: number; shares: number; amount: number; open: Lot }>();
+  const marks: { date: string; price: number; sell?: boolean }[] = [];
+  let held = 0, cost = 0, profit = 0;
+  for (const lot of lots) {
+    const r = resultOf(lot, prices);
+    marks.push({ date: lot.date, price: r.buyPrice });
+    if (lot.sold) {
+      marks.push({ date: lot.sold.date, price: lot.sold.price, sell: true });
+      continue;
+    }
+    const key = `${lot.date}|${r.buyPrice}|${lot.accountId}`;
+    const buy = buys.get(key) ?? { ids: [], date: lot.date, price: r.buyPrice, shares: 0, amount: 0, open: lot };
+    buys.set(key, buy);
+    buy.ids.push(lot.id);
+    buy.shares += r.shares;
+    buy.amount += lot.amount;
+    held += r.shares;
+    cost += lot.amount;
+    profit += r.profit;
+  }
+  return { buys: [...buys.values()], marks, held, cost, profit, percent: cost ? (profit / cost) * 100 : 0 };
+}
+
 // the money stocks moved in one bank account: buys are negative, sales positive. Read from the lots,
 // not copied into the account, so deleting a lot gives the money back.
 export function tradesOf(lots: (Lot | Rsu)[], accountId: string) {
