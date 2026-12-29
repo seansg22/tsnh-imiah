@@ -17,6 +17,10 @@ export default {
         warm: 'rgb(var(--c-warm) / <alpha-value>)',
         'app-text': 'rgb(var(--c-appText) / <alpha-value>)',
         textMuted: 'rgb(var(--c-textMuted) / <alpha-value>)',
+        chart1: 'rgb(var(--c-chart1) / <alpha-value>)',
+        chart2: 'rgb(var(--c-chart2) / <alpha-value>)',
+        chart3: 'rgb(var(--c-chart3) / <alpha-value>)',
+        chart4: 'rgb(var(--c-chart4) / <alpha-value>)',
         success: '#82C785',
       },
       fontFamily: {

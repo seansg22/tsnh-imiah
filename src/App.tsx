@@ -19,6 +19,7 @@ import { WorkoutScreen } from './screens/Dad/WorkoutScreen';
 import { BankScreen } from './screens/Mom/BankScreen';
 import { StockScreen } from './screens/Mom/StockScreen';
 import { RsuScreen } from './screens/Mom/RsuScreen';
+import { OverallScreen } from './screens/Mom/OverallScreen';
 import { OverdueBanner } from './components/banners/OverdueBanner';
 import { FoodDiaryBanner } from './components/banners/FoodDiaryBanner';
 import { ProfileUpdateBanner } from './components/banners/ProfileUpdateBanner';
@@ -60,7 +61,7 @@ function AppContent() {
     milestones: <MilestonesScreen />,
     insights: <InsightsScreen />,
     food: <FoodScreen />,
-    mom: <SoonScreen title="nav.dadOverall" />,
+    mom: <OverallScreen />,
     expense: <SoonScreen title="nav.momExpense" />,
     bank: <BankScreen />,
     stock: <StockScreen />,

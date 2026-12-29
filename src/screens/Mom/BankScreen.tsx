@@ -11,8 +11,8 @@ import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { loadHoldings, tradesOf } from '../../lib/momStock';
 import { dateValue } from '../../lib/dadFood';
-import { record } from '../../lib/history';
-import { BANK_KEY, balance, convert, transfer, keepFrom, nextDue, postDue, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
+import { loadAndPost, store } from '../../lib/momPost';
+import { balance, convert, transfer, keepFrom, nextDue, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Deposit, type Income, type Interest, type Saving } from '../../lib/momBank';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
@@ -741,21 +741,6 @@ function AccountCard({ account, onTransfer, onRemoveAuto, onAuto, onEdit, onDepo
       )}
     </div>
   );
-}
-
-// load, add what came due, and save it
-function loadAndPost() {
-  const today = dateValue(new Date().toISOString());
-  const saved = loadAccounts();
-  const lots = loadHoldings();
-  const next = saved.map(a => postDue(a, today, bankOf(a.bankId)?.region ?? 'sg', tradesOf(lots, a.id)));
-  if (next.some((a, i) => a !== saved[i])) store(next);
-  return next;
-}
-
-function store(list: BankAccount[]) {
-  const before = loadAccounts();
-  try { localStorage.setItem(BANK_KEY, JSON.stringify(list)); record('bank', before, list); } catch { /* private mode: it just won't persist */ }
 }
 
 export function BankScreen() {
