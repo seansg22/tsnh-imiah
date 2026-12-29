@@ -95,7 +95,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
 
   return (
     <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div>
           <span className={label}>{t('bank.bank')}</span>
           {account ? (
@@ -152,7 +152,7 @@ function MoneyForm({ account, saving, onSave, onClose }: { account: BankAccount;
 
   return (
     <FullPageForm title={t(saving ? 'bank.move' : 'bank.deposit')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div className="flex items-center gap-2 text-sm font-extrabold text-app-text">
           <Logo bank={bankOf(account.bankId)} small />
           <span className="flex-1">{account.name || bankOf(account.bankId)?.name}</span>
@@ -253,7 +253,7 @@ function AutoForm({ account, onSave, onClose }: { account: BankAccount; onSave: 
   return (
     <FullPageForm title={t('bank.auto')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
       <p className="mb-2 text-xs text-textMuted">{t('bank.autoHint')}</p>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <span className={label}>{t('bank.income')}</span>
         {rows.map(r => (
           <div key={r.id} className="space-y-2 rounded-lg bg-peachLight/50 p-2">
@@ -278,7 +278,7 @@ function AutoForm({ account, onSave, onClose }: { account: BankAccount; onSave: 
           {t('bank.addIncome')}
         </button>
       </div>
-      <div className={`mt-3 bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="mt-3 border-t border-peach/20 pt-3 space-y-3">
         <label className="block">
           <span className={label}>{t('bank.accountRate')}</span>
           <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder={t('bank.optional')} className={`${smallInputCls} tabular-nums`} />
@@ -397,7 +397,7 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
 
   return (
     <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badAmount && !badDate && onSave({ date, interest, amount: amount === saving.amount ? undefined : amount! })} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div className="flex justify-between text-sm font-extrabold text-app-text">
           <span>{t('bank.months', { n: saving.months })} · {t('bank.perYear', { rate: saving.rate })}</span>
           <span className="tabular-nums">{formatMoney(saving.amount, region)}</span>

@@ -197,7 +197,7 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
 
   return (
     <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div>
           <span className={label}>{t('stock.stock')}</span>
           <StockSelect value={pick} onChange={p => { setPick(p); setTypedPrice(null); }} />
@@ -275,7 +275,7 @@ export function SellForm({ lot, onSave, onClose }: { lot: Lot; onSave: (part: nu
 
   return (
     <FullPageForm title={`${t('stock.sell')} ${lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div className="flex justify-between text-sm font-bold">
           <span className="text-textMuted">{t('stock.owned')}</span>
           <span className="tabular-nums text-app-text">{owned ? shareCount(owned) : ''}</span>

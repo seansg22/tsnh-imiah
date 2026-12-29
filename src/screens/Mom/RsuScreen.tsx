@@ -36,7 +36,7 @@ function RsuForm({ rsu, onSave, onClose }: { rsu?: Rsu; onSave: (r: Rsu) => void
 
   return (
     <FullPageForm title={t(rsu ? 'rsu.edit' : 'rsu.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className={`bg-surface rounded-3xl p-3 space-y-3 ${cardShadow}`}>
+      <div className="space-y-3">
         <div>
           <span className={label}>{t('stock.stock')}</span>
           <StockSelect value={pick} onChange={setPick} />
