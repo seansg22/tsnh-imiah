@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Check, Dices, Minus, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Check, Dices, Minus, Flame, Plus, Sparkles, Timer } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
+import { HistoryCard } from './HistoryCard';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
@@ -21,6 +22,8 @@ const BURST = Array.from({ length: 8 }, (_, i) => {
   return { dx: Math.round(Math.cos(a) * 48), dy: Math.round(Math.sin(a) * 30) };
 });
 const STEP = 5; // +/- buttons; type in the box for an exact number
+const WALK_STEP = 0.5; // km
+const MIN_STEP = 5;
 
 function loadHistory(): Workout[] {
   try {
@@ -148,6 +151,26 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
   );
   const stepBtn = 'w-9 h-9 shrink-0 rounded-full border border-peachDark text-peachDark flex items-center justify-center active:scale-90 transition';
 
+  // a button step is rounded so that decimals stay clean (1.1 + 0.5 is not 1.6000000000000001)
+  const stepper = (k: Field, label: string, step: number, decimal?: boolean, reel?: ReactNode) => {
+    const btn = (sign: 1 | -1, Icon: typeof Plus) => (
+      <button onClick={() => setNum(k, Math.round((draft[k] + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}>
+        <Icon size={16} strokeWidth={2.6} />
+      </button>
+    );
+    return (
+      <div key={k} className="flex items-center gap-2">
+        <span className="flex-1 text-sm font-extrabold text-app-text">{label}</span>
+        {btn(-1, Minus)}
+        <div className="relative w-16 flex">
+          {numInput(k, label, 'w-full', decimal)}
+          {reel}
+        </div>
+        {btn(1, Plus)}
+      </div>
+    );
+  };
+
   return (
     <FullPageForm
       title={isNew ? t('gym.add') : t('gym.editTitle')}
@@ -184,36 +207,13 @@ function WorkoutForm({ entry, rolled, isNew, history, onSave, onClose }: { entry
           ))}
         </div>
         <div className="h-px bg-gradient-to-r from-transparent via-peachLight to-transparent" />
-        {shown.map((k, i) => (
-          <div key={k} className="flex items-center gap-2">
-            <span className="flex-1 text-sm font-extrabold text-app-text">{t(`gym.${k}`)}</span>
-            <button onClick={() => setNum(k, draft[k] - STEP)} disabled={rolling} aria-label={`${t(`gym.${k}`)} -${STEP}`} className={stepBtn}>
-              <Minus size={16} strokeWidth={2.6} />
-            </button>
-            <div className="relative w-16 flex">
-              {numInput(k, t(`gym.${k}`), 'w-full')}
-              {spin.strips[k] && (
-                <RepReel key={spin.id} strip={spin.strips[k]} ms={REEL_MS + i * 500} onDone={i === shown.length - 1 ? done : undefined} />
-              )}
-            </div>
-            <button onClick={() => setNum(k, draft[k] + STEP)} disabled={rolling} aria-label={`${t(`gym.${k}`)} +${STEP}`} className={stepBtn}>
-              <Plus size={16} strokeWidth={2.6} />
-            </button>
-          </div>
-        ))}
-        <div className="flex items-center gap-2">
-          <span className="flex-1 text-sm font-extrabold text-app-text">{t('gym.walk')}</span>
-          {numInput('walkKm', t('gym.walk'), 'w-16', true)}
-          {/* as wide as the + button, so the walk box lines up with the rep boxes */}
-          <span className="w-9 text-center text-sm font-bold text-textMuted">km</span>
-        </div>
-        {!isNew && (
-          <div className="flex items-center gap-2">
-            <span className="flex-1 text-sm font-extrabold text-app-text">{t('gym.minutes')}</span>
-            {numInput('minutes', t('gym.minutes'), 'w-16', true)}
-            <span className="w-9 text-center text-sm font-bold text-textMuted">{t('gym.min')}</span>
-          </div>
+        {shown.map((k, i) =>
+          stepper(k, t(`gym.${k}`), STEP, false, spin.strips[k] && (
+            <RepReel key={spin.id} strip={spin.strips[k]} ms={REEL_MS + i * 500} onDone={i === shown.length - 1 ? done : undefined} />
+          )),
         )}
+        {stepper('walkKm', `${t('gym.walk')} (km)`, WALK_STEP, true)}
+        {!isNew && stepper('minutes', `${t('gym.minutes')} (${t('gym.min')})`, MIN_STEP, true)}
         <div className="text-center text-sm font-extrabold text-peachDark">{t('gym.burned', { kcal: rolling ? '-' : workoutKcal(draft) })}</div>
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
@@ -257,35 +257,27 @@ export function WorkoutScreen() {
             <h2 className="text-base font-extrabold text-app-text mb-2">{t('eat.history')}</h2>
             <div className="flex flex-col gap-2">
               {history.map(e => (
-                <div key={e.at} className={`fade-in bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-textMuted">
-                      {formatDay(e.at, lang)}
-                      {e.minutes > 0 && ` · ${e.minutes} ${t('gym.min')}`}
-                      {workoutKcal(e) > 0 && <span className="font-extrabold text-peachDark"> · {t('gym.burned', { kcal: workoutKcal(e) })}</span>}
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <button onClick={() => setForm({ entry: e, isNew: false })} aria-label={t('eat.edit')} className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition">
-                        <Pencil size={16} strokeWidth={2} />
-                      </button>
-                      <button onClick={() => setDeleteAt(e.at)} aria-label={t('eat.delete')} className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition">
-                        <Trash2 size={16} strokeWidth={2} />
-                      </button>
-                    </span>
-                  </div>
+                <HistoryCard
+                  key={e.at}
+                  date={formatDay(e.at, lang)}
+                  tiles={[
+                    { Icon: Flame, label: t('gym.burnedLabel'), value: workoutKcal(e), unit: 'kcal' },
+                    { Icon: Timer, label: t('gym.time'), value: e.minutes, unit: t('gym.min') },
+                  ]}
+                  onEdit={() => setForm({ entry: e, isNew: false })}
+                  onDelete={() => setDeleteAt(e.at)}
+                >
                   {EXERCISES.filter(k => e[k] > 0).map(k => (
                     <div key={k} className="flex justify-between text-sm font-bold text-app-text">
                       <span>{t(`gym.${k}`)}</span>
                       <span className="text-peachDark tabular-nums">{e[k]}</span>
                     </div>
                   ))}
-                  {e.walkKm > 0 && (
-                    <div className="flex justify-between text-sm font-bold text-app-text">
-                      <span>{t('gym.walk')}</span>
-                      <span className="text-peachDark tabular-nums">{e.walkKm} km</span>
-                    </div>
-                  )}
-                </div>
+                  <div className="flex justify-between text-sm font-bold text-app-text">
+                    <span>{t('gym.walk')}</span>
+                    <span className="text-peachDark tabular-nums">{e.walkKm ? `${e.walkKm} km` : '-'}</span>
+                  </div>
+                </HistoryCard>
               ))}
             </div>
           </div>

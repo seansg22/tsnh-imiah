@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, Dices, Pencil, Plus, Search, Sparkles, Sunrise, Sun, Trash2, X } from 'lucide-react';
+import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, Dices, Flame, Plus, Search, Sparkles, Sunrise, Sun, X } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow, pageBg } from '../../components/shared/cardStyle';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
+import { HistoryCard } from './HistoryCard';
 
 import { addEntry, atOfDate, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, onePerDay, matchDish, rollDay, withCurrent, type Dish, type Entry } from '../../lib/dadFood';
 import { LUNCH } from '../../data/dadLunch';
@@ -387,29 +388,17 @@ export function DietScreen() {
           <h2 className="text-base font-extrabold text-app-text mb-2">{t('eat.history')}</h2>
           <div className="flex flex-col gap-2">
             {history.map(e => (
-              <div key={e.at} className={`fade-in bg-surface rounded-2xl px-4 py-3 ${cardShadow}`}>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-textMuted">
-                    {new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    {dayKcal(e) > 0 && <span className="font-extrabold text-peachDark"> · {t('eat.total', { kcal: dayKcal(e) })}</span>}
-                  </span>
-                  <span className="flex items-center gap-3">
-                    <button
-                      onClick={() => setForm({ entry: e, isNew: false })}
-                      aria-label={t('eat.edit')}
-                      className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
-                    >
-                      <Pencil size={16} strokeWidth={2} />
-                    </button>
-                    <button
-                      onClick={() => setDeleteAt(e.at)}
-                      aria-label={t('eat.delete')}
-                      className="-m-2 p-2 text-textMuted hover:text-peachDark active:scale-90 transition"
-                    >
-                      <Trash2 size={16} strokeWidth={2} />
-                    </button>
-                  </span>
-                </div>
+              <HistoryCard
+                key={e.at}
+                date={new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                tiles={[
+                  { Icon: Flame, label: t('eat.totalLabel'), value: dayKcal(e), unit: 'kcal', bar: dayKcal(e) / MAX_KCAL },
+                  { Icon: Sunrise, label: t('eat.morning'), value: (e.morning.kcal ?? 0) + (e.morningDrink?.kcal ?? 0), unit: '' },
+                  { Icon: Sun, label: t('eat.lunch'), value: (e.lunch.kcal ?? 0) + (e.lunchDrink?.kcal ?? 0), unit: '' },
+                ]}
+                onEdit={() => setForm({ entry: e, isNew: false })}
+                onDelete={() => setDeleteAt(e.at)}
+              >
                 <div className="flex items-start gap-2 text-sm font-bold text-app-text">
                   <Sunrise size={15} strokeWidth={2.2} className="text-peachDark shrink-0 mt-[3px]" />
                   <span>
@@ -426,7 +415,7 @@ export function DietScreen() {
                   </span>
                 </div>
                 {e.lunchDrink && <DrinkLine d={e.lunchDrink} />}
-              </div>
+              </HistoryCard>
             ))}
           </div>
         </div>
