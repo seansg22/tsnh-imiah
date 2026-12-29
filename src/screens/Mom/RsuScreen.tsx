@@ -156,8 +156,16 @@ export function RsuScreen() {
   return (
     <>
       <div className="fade-in px-4 pt-6">
-        <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momRsu')}</h1>
-        <p className="text-sm text-textMuted mt-1">{t('rsu.subtitle')}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momRsu')}</h1>
+            <p className="text-sm text-textMuted mt-1">{t('rsu.subtitle')}</p>
+          </div>
+          <button onClick={() => setForm({ type: 'add' })} className={`${primaryBtn} !w-auto shrink-0 px-4`}>
+            <Plus size={16} strokeWidth={2.6} />
+            {t('mom.add')}
+          </button>
+        </div>
         {rsus.length > 0 && (
           <div className={`mt-3 bg-surface border border-peachLight rounded-2xl px-4 py-3 space-y-1 ${cardShadow}`}>
             {([true, false] as const).map(vested => (
@@ -168,10 +176,6 @@ export function RsuScreen() {
             ))}
           </div>
         )}
-        <button onClick={() => setForm({ type: 'add' })} className={`${primaryBtn} mt-3`}>
-          <Plus size={16} strokeWidth={2.6} />
-          {t('rsu.add')}
-        </button>
         <div className="mt-5 flex flex-col gap-2">
           {sorted.map(r => <RsuCard key={r.id} rsu={r} prices={prices[r.id]} onSell={() => setForm({ type: 'sell', rsu: r })} onEdit={() => setForm({ type: 'edit', rsu: r })} onDelete={() => setDeleteId(r.id)} />)}
         </div>

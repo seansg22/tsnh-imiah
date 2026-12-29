@@ -414,12 +414,16 @@ export function StockScreen() {
   return (
     <>
       <div className="fade-in px-4 pt-6">
-        <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momStock')}</h1>
-        <p className="text-sm text-textMuted mt-1">{t('stock.subtitle')}</p>
-        <button onClick={() => setForm('buy')} className={`${primaryBtn} mt-3`}>
-          <Plus size={16} strokeWidth={2.6} />
-          {t('stock.buy')}
-        </button>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momStock')}</h1>
+            <p className="text-sm text-textMuted mt-1">{t('stock.subtitle')}</p>
+          </div>
+          <button onClick={() => setForm('buy')} className={`${primaryBtn} !w-auto shrink-0 px-4`}>
+            <Plus size={16} strokeWidth={2.6} />
+            {t('mom.add')}
+          </button>
+        </div>
         <div className="mt-5 flex flex-col gap-2">
           {sorted.map(lot => <LotCard key={lot.id} lot={lot} onSell={() => setForm(lot)} onDelete={() => setDeleteId(lot.id)} />)}
         </div>

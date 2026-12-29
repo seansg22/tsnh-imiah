@@ -559,12 +559,16 @@ export function BankScreen() {
   return (
     <>
       <div className="fade-in px-4 pt-6">
-        <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momBank')}</h1>
-        <p className="text-sm text-textMuted mt-1">{t('bank.subtitle')}</p>
-        <button onClick={() => setForm({ type: 'account' })} className={`${primaryBtn} mt-3`}>
-          <Plus size={16} strokeWidth={2.6} />
-          {t('bank.add')}
-        </button>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-app-text">{t('nav.momBank')}</h1>
+            <p className="text-sm text-textMuted mt-1">{t('bank.subtitle')}</p>
+          </div>
+          <button onClick={() => setForm({ type: 'account' })} className={`${primaryBtn} !w-auto shrink-0 px-4`}>
+            <Plus size={16} strokeWidth={2.6} />
+            {t('mom.add')}
+          </button>
+        </div>
         <div className="mt-4 flex flex-col gap-4">
           {accounts.map(a => (
             <AccountCard key={a.id} account={a} onCloseEarly={s => setForm({ type: 'close', account: a, saving: s })} onAuto={() => setForm({ type: 'auto', account: a })} onDelete={() => setDeleteId(a.id)} onEdit={() => setForm({ type: 'account', account: a })} onDeposit={() => setForm({ type: 'deposit', account: a })} onMove={() => setForm({ type: 'move', account: a })} />
