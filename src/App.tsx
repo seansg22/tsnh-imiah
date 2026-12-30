@@ -19,6 +19,7 @@ import { WorkoutScreen } from './screens/Gym/WorkoutScreen';
 import { BankScreen } from './screens/Finance/BankScreen';
 import { StockScreen } from './screens/Finance/StockScreen';
 import { RsuScreen } from './screens/Finance/RsuScreen';
+import { TrustScreen } from './screens/Finance/TrustScreen';
 import { OverallScreen } from './screens/Finance/OverallScreen';
 import { OverdueBanner } from './components/banners/OverdueBanner';
 import { FoodDiaryBanner } from './components/banners/FoodDiaryBanner';
@@ -67,6 +68,7 @@ function AppContent() {
     bank: <BankScreen />,
     stock: <StockScreen />,
     rsu: <RsuScreen />,
+    unitTrust: <TrustScreen />,
     gym: <SoonScreen title="nav.overall" />,
     diet: <DietScreen />,
     workout: <WorkoutScreen />,

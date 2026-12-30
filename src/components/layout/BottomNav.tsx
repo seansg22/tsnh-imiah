@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Landmark, Gift, PiggyBank } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Landmark, Gift, PiggyBank, ChartLine } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -52,6 +52,7 @@ const financeTabs: typeof gymTabs = [
 const investOptions: typeof gymTabs = [
   { page: 'stock',   icon: TrendingUp, label: 'nav.financeStock'   },
   { page: 'rsu',     icon: Gift,       label: 'nav.financeRsu'     },
+  { page: 'unitTrust', icon: ChartLine, label: 'nav.financeTrust' },
 ];
 
 const tab = (active: boolean) =>

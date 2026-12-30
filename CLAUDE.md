@@ -66,8 +66,8 @@ Rules for both:
 
 The sub apps were called Mom and Dad before. Saved strings keep the old names (`localStorage` keys `mom-*` and `dad-*`) because users already have data: never rename them. Old saved page ids are converted by `pageOf` (`src/lib/pageIds.ts`).
 
-- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `bank`, `stock`, `rsu`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
-- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Banks, an Invest dropdown (`investOptions`: Stocks, RSU).
+- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
+- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
 - **Colors:** see `Sub app theme colors` above.
 - The `Changing saved data` rules apply to every page here.
 - **Plan:** Bank also holds cards; Overall subtracts card debt.
@@ -103,9 +103,20 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - Deleting a sale returns its shares (a `noDeduct` one is just removed, `undoSales`). A vest with sold parts cannot be edited or deleted.
 - `loadHoldings` gives Bank the lots, RSUs and expenses.
 
+### Unit trust (`mom-unit-trusts`, `financeTrust.ts`)
+
+- One list of entries: `buy` (money paid, units), `sell` (withdraw: money got, units), `nav` (price per unit). Cards are computed from it (`fundsOf`), with average cost.
+- `accountId` is set only when the money moves in a bank account (read by `tradesOf`). `region` is the currency.
+- No history list or delete on the page (not wanted). Every change is still logged.
+- The user types the profit or loss in % (one `nav` per day, saved as the unit price that gives it: average cost x (1 + rate)); a buy or withdraw also sets the latest price.
+- Value line charts (`valueSeries`) per card and per currency. Every Finance line chart is `BalanceChart`.
+- Overall shows funds as their own part: `trust` in assets (`chart5`), `trustGain` in income (withdraw profit of the last 12 months; unsold too when ticked).
+
+- Unit Trust, RSU and Stocks start with a hero total card (`heroCard`, `heroPill` in `heroStyle.ts`). Unit Trust: one total per currency. Stocks: one VND total with a value chart (`stocksInVnd`), not affected by the filter.
+
 ### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)
 
-- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and every event still to come (savings ending, RSU vests; nothing past).
+- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price, unit trusts at the last price; unvested shown apart) with a donut (`chart1`-`chart5`), income, and every event still to come (savings ending, RSU vests; nothing past).
 - Income per year: 12 months of balance change and saving interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
 - Balance change: the `adjust` amounts after the first update day (the starting point), about the last 12 months, divided by the months between (at least 1).
 - The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price.

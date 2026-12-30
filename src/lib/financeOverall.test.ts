@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount } from './financeBank';
-import { assetsAt, exchange, overallOf, type Data } from './financeOverall';
+import { assetsAt, exchange, overallOf, stocksInVnd, type Data } from './financeOverall';
 
 const rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
 const account: BankAccount = {
@@ -29,7 +29,7 @@ describe('overallOf', () => {
   const o = overallOf(data, rates, '2026-12-29', 'sgd');
 
   it('adds only money already owned', () => {
-    expect(o.assets).toEqual({ bank: 1200, saving: 1000, stock: 260, rsu: 130 });
+    expect(o.assets).toEqual({ bank: 1200, saving: 1000, stock: 260, rsu: 130, trust: 0 });
     expect(o.total).toBe(2590);
     expect(o.locked).toBe(1690);
   });
@@ -47,7 +47,7 @@ describe('overallOf', () => {
 
   it('counts the balance change, saving interest and only what was sold by default', () => {
     // RSU sold in the last 12 months: 6 shares x 90 USD = 702 SGD
-    expect(o.income).toEqual({ change: 200 / ((61 * 12) / 365), savingInterest: 2.5, vest: 58.5, gain: 0 });
+    expect(o.income).toEqual({ change: 200 / ((61 * 12) / 365), savingInterest: 2.5, vest: 58.5, gain: 0, trustGain: 0 });
     expect(o.perMonth).toBeCloseTo(160.7, 1);
     expect(o.perYear).toBeCloseTo(o.perMonth * 12);
   });
@@ -125,5 +125,33 @@ describe('assetsAt', () => {
     expect(at('2026-02-15')).toBe(100); // 60 in the account and 40 in saving
     expect(at('2026-03-15')).toBe(100 + 50 * 1.3); // the stock is held, 1 USD = 1.3 SGD
     expect(at('2026-06-01')).toBe(102); // saving closed with interest, stock sold to outside the app
+  });
+});
+
+describe('unit trust', () => {
+  const trusts = [
+    { id: '1', kind: 'buy' as const, symbol: 'AB', region: 'sg' as const, date: '2025-12-01', units: 100, amount: 1000 },
+    { id: '2', kind: 'sell' as const, symbol: 'AB', region: 'sg' as const, date: '2026-01-01', units: 50, amount: 600 },
+  ];
+
+  it('is its own part of assets and income', () => {
+    const o = overallOf({ accounts: [], lots: [], rsus: [], trusts, prices: {} }, { id: 'rates', sgd: 20_000, usd: 26_000 }, '2026-02-01', 'sgd', true);
+    expect([o.assets.trust, o.total, o.income.trustGain * 12]).toEqual([600, 600, 200]);
+  });
+});
+
+describe('stocksInVnd', () => {
+  it('adds the markets up in VND, leaving sold lots out from their sale day', () => {
+    const lots = [
+      { id: '1', market: 'hose' as const, symbol: 'VCB', amount: 100_000, price: 10_000, date: '2026-01-01' },
+      { id: '2', market: 'nyse' as const, symbol: 'KO', amount: 100, price: 10, date: '2026-01-01', sold: { date: '2026-01-02', price: 12 } },
+    ];
+    const day = (date: string, price: number) => ({ date, price });
+    const s = stocksInVnd(lots, {
+      'hose:VCB': [day('2026-01-01', 10_000), day('2026-01-02', 11_000)],
+      'nyse:KO': [day('2026-01-01', 10), day('2026-01-02', 12)],
+    }, { id: 'rates', sgd: 20_000, usd: 26_000 });
+    expect(s.points.map(p => p.value)).toEqual([2_700_000, 110_000]);
+    expect([s.value, s.cost]).toEqual([110_000, 100_000]);
   });
 });

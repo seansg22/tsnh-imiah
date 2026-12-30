@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ArrowRight, Gift, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
@@ -17,6 +17,8 @@ import { getPrices, grantBatches, isPending, isVested, loadHoldings, loadRsus, R
 import { priceString, useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
 import { BigInput, Chips, label, Logo } from './formParts';
+import { StickyBar } from './StickyBar';
+import { heroCard, heroPill } from './heroStyle';
 
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 // the only company that gives RSUs; priced in USD
@@ -98,15 +100,6 @@ const line = (name: string, text: string) => (
   </div>
 );
 
-function Card({ symbol, children }: { symbol: string; children: ReactNode }) {
-  return (
-    <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
-      <p className="truncate text-sm font-extrabold text-app-text">{symbol}</p>
-      {children}
-    </div>
-  );
-}
-
 // all vested shares of one stock, still held. Nothing vested: the card stays, at 0, priced by `of`
 function PoolCard({ of, rsus, prices, onAdd, onSell }: { of: Rsu; rsus: Rsu[]; prices: Record<string, Price[]>; onAdd: () => void; onSell: () => void }) {
   const { t } = useLang();
@@ -119,20 +112,23 @@ function PoolCard({ of, rsus, prices, onAdd, onSell }: { of: Rsu; rsus: Rsu[]; p
   const profit = shares * now - cost;
   const up = profit >= 0;
   return (
-    <Card symbol={symbol}>
+    <div className={heroCard}>
+      <p className="truncate text-sm font-extrabold text-app-text">{symbol}</p>
       {loaded && (
         <>
-          <p className="mt-2 text-xs text-textMuted">{t('rsu.value')}</p>
-          <p className="text-2xl font-extrabold tabular-nums text-app-text">{stockMoney(shares * now, market)}</p>
+          <p className="mt-1 text-xs font-extrabold uppercase text-textMuted">{t('rsu.value')}</p>
+          <p className="mt-1 text-4xl font-extrabold tabular-nums text-app-text">{stockMoney(shares * now, market)}</p>
           {cost > 0 && (
-            <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
-              {up ? '+' : '-'}{stockMoney(Math.abs(profit), market)} ({up ? '+' : ''}{((profit / cost) * 100).toFixed(2)}%)
-              <span className="ml-1.5 text-xs font-normal text-textMuted">{t('rsu.sinceVest')}</span>
-            </p>
+            <>
+              <p className={heroPill(!up)}>
+                {up ? '+' : '-'}{stockMoney(Math.abs(profit), market)} ({up ? '+' : ''}{((profit / cost) * 100).toFixed(2)}%)
+              </p>
+              <p className="mt-1 text-xs text-textMuted">{t('rsu.sinceVest')}</p>
+            </>
           )}
         </>
       )}
-      <div className="mt-2 space-y-1">
+      <div className="mt-3 space-y-1">
         {line(t('rsu.count'), shareCount(shares))}
         {loaded && line(t('stock.nowPrice'), stockMoney(now, market))}
       </div>
@@ -145,7 +141,7 @@ function PoolCard({ of, rsus, prices, onAdd, onSell }: { of: Rsu; rsus: Rsu[]; p
           {t('stock.sell')}
         </button>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -241,7 +237,9 @@ function History({ rows, prices, onVest, onEditGrant, onDelete, onUndo, onUnvest
   return (
     <div className="mt-3">
       <h2 className="mb-2 text-sm font-extrabold text-app-text">{t('eat.history')}</h2>
-      <Chips title={t('eat.history')} hideTitle cols="grid-flow-col auto-cols-max -mx-4 px-4 overflow-x-auto [scrollbar-width:none] [&>button]:px-4" value={filter} onChange={setFilter} options={[['all', t('rsu.all')], ...(Object.keys(STATUS_TEXT) as Status[]).map(s => [s, s === 'unvested' && due.length ? `${t(STATUS_TEXT[s])} (${due.length})` : t(STATUS_TEXT[s])] as [Status, string])]} />
+      <StickyBar>
+        <Chips title={t('eat.history')} hideTitle cols="grid-flow-col auto-cols-max -mx-4 px-4 overflow-x-auto [scrollbar-width:none] [&>button]:px-4" value={filter} onChange={setFilter} options={[['all', t('rsu.all')], ...(Object.keys(STATUS_TEXT) as Status[]).map(s => [s, s === 'unvested' && due.length ? `${t(STATUS_TEXT[s])} (${due.length})` : t(STATUS_TEXT[s])] as [Status, string])]} />
+      </StickyBar>
       {shown.length === 0 && <EmptyState compact Icon={Gift} title={t('rsu.noRecord')} />}
       {years.map(year => (
         <div key={year}>

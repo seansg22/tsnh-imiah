@@ -22,6 +22,7 @@ export default {
         chart2: 'rgb(var(--c-chart2) / <alpha-value>)',
         chart3: 'rgb(var(--c-chart3) / <alpha-value>)',
         chart4: 'rgb(var(--c-chart4) / <alpha-value>)',
+        chart5: 'rgb(var(--c-chart5) / <alpha-value>)',
         success: '#82C785',
       },
       fontFamily: {

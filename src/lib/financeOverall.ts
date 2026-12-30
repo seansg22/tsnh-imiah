@@ -2,7 +2,8 @@ import { addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { BANKS, type Region } from '../data/banks';
 import { balance, interestOf, maturityOf, openSavings, total, type BankAccount } from './financeBank';
 import type { Expense } from './financeExpense';
-import { isPending, isVested, tradesOf, type Lot, type Market, type Rsu } from './financeStock';
+import { fundsOf, type TrustEntry } from './financeTrust';
+import { isPending, isVested, priceOn, tradesOf, type Price, type Lot, type Market, type Rsu } from './financeStock';
 
 export type Currency = 'vnd' | 'sgd' | 'usd';
 export interface Rates { id: string; sgd: number; usd: number } // VND for 1 SGD and for 1 USD
@@ -38,20 +39,20 @@ export interface MoneyEvent {
   shares?: number; // vests only: shown instead of the money
 }
 
-export type Part = 'bank' | 'saving' | 'stock' | 'rsu' | 'change' | 'savingInterest' | 'vest' | 'gain';
+export type Part = 'bank' | 'saving' | 'stock' | 'rsu' | 'trust' | 'change' | 'savingInterest' | 'vest' | 'gain' | 'trustGain';
 // one account, saving or stock inside a number. Income lines are per month. date: tells savings apart.
 // sold: stock profit and RSU income only, sold ones and held ones are separate lines
 export interface Line { part: Part; name: string; amount: number; date?: string; sold?: boolean; bankId?: string; currency?: Currency } // bankId: for the logo. currency: the money's own, amount is still in `to`
 
-export interface Data { accounts: BankAccount[]; lots: Lot[]; rsus: Rsu[]; expenses?: Expense[]; prices: Record<string, number> } // prices: today's, by priceKey
+export interface Data { accounts: BankAccount[]; lots: Lot[]; rsus: Rsu[]; expenses?: Expense[]; trusts?: TrustEntry[]; prices: Record<string, number> } // prices: today's, by priceKey
 
 // every number on the Overall page, in the currency `to`. Events keep their own currency.
 // unsold: income also counts stocks and RSUs not sold yet, otherwise only sales
-export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data, rates: Rates, today: string, to: Currency, unsold = false) {
-  const assets = { bank: 0, saving: 0, stock: 0, rsu: 0 };
+export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], prices }: Data, rates: Rates, today: string, to: Currency, unsold = false) {
+  const assets = { bank: 0, saving: 0, stock: 0, rsu: 0, trust: 0 };
   const monthly = { change: 0, savingInterest: 0 };
   const events: MoneyEvent[] = [];
-  let locked = 0, vests = 0, gains = 0;
+  let locked = 0, vests = 0, gains = 0, trustGains = 0;
   const lines: Line[] = [];
   // same part, name, date and sold add up: many lots of one stock are one line
   const add = (part: Part, name: string, amount: number, date?: string, sold?: boolean, bankId?: string, currency?: Currency) => {
@@ -67,7 +68,7 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     const currency = bankCurrency(region);
     const conv = (n: number) => exchange(n, currency, to, rates);
     const name = a.name || bank?.name || '';
-    const money = balance(a, tradesOf([...lots, ...rsus, ...expenses], a.id));
+    const money = balance(a, tradesOf([...lots, ...rsus, ...expenses, ...trusts], a.id));
     const open = openSavings(a);
     assets.bank += conv(money);
     assets.saving += conv(total(open));
@@ -120,6 +121,22 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     }
   }
 
+  // unit trusts, at the last typed price
+  for (const f of fundsOf(trusts)) {
+    const currency = bankCurrency(f.region);
+    const conv = (n: number) => exchange(n, currency, to, rates);
+    assets.trust += conv(f.value);
+    add('trust', f.symbol, conv(f.value), undefined, undefined, undefined, currency);
+    const sold = conv(f.sales.filter(s => s.date > since).reduce((n, s) => n + s.profit, 0));
+    trustGains += sold;
+    add('trustGain', f.symbol, sold / 12, undefined, true, undefined, currency);
+    if (unsold && f.units) {
+      const held = conv(f.profit) / (Math.max(365, differenceInCalendarDays(parseISO(today), parseISO(f.since))) / 365);
+      trustGains += held;
+      add('trustGain', f.symbol, held / 12, undefined, false, undefined, currency);
+    }
+  }
+
   for (const r of rsus) {
     // income: the money of a sale in the last 12 months (the shares were free). When asked for, also
     // unsold shares vested in the last 12 months, at the vest day price (without one: the caller fills it in)
@@ -141,14 +158,14 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     }
   }
 
-  const perMonth = monthly.change + monthly.savingInterest + (vests + gains) / 12;
+  const perMonth = monthly.change + monthly.savingInterest + (vests + gains + trustGains) / 12;
   return {
     assets,
-    total: assets.bank + assets.saving + assets.stock + assets.rsu,
+    total: assets.bank + assets.saving + assets.stock + assets.rsu + assets.trust,
     locked,
     lines,
     // by source, for one month and one year
-    income: { ...monthly, vest: vests / 12, gain: gains / 12 },
+    income: { ...monthly, vest: vests / 12, gain: gains / 12, trustGain: trustGains / 12 },
     perMonth,
     perYear: perMonth * 12,
     // coming up only: a matured saving or an unconfirmed vest is handled on its own page
@@ -157,7 +174,7 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
 }
 
 // total assets as they stood at the end of a past day. price: a stock's price on that day
-export function assetsAt({ accounts, lots, rsus, expenses = [] }: Omit<Data, 'prices'>, date: string, rates: Rates, to: Currency, price: (x: Lot | Rsu) => number) {
+export function assetsAt({ accounts, lots, rsus, expenses = [], trusts = [] }: Omit<Data, 'prices'>, date: string, rates: Rates, to: Currency, price: (x: Lot | Rsu) => number) {
   const holding = (x: Lot | Rsu) => x.date <= date && !(x.sold && x.sold.date <= date);
   let sum = 0;
   for (const a of accounts) {
@@ -167,10 +184,26 @@ export function assetsAt({ accounts, lots, rsus, expenses = [] }: Omit<Data, 'pr
       // a saving closed later was still open on that day
       savings: a.savings.filter(s => s.date <= date).map(s => (s.closed && s.closed.date > date ? { ...s, closed: undefined } : s)),
     };
-    const money = balance(then, tradesOf([...lots, ...rsus, ...expenses], a.id).filter(x => x.date <= date)) + total(openSavings(then));
+    const money = balance(then, tradesOf([...lots, ...rsus, ...expenses, ...trusts], a.id).filter(x => x.date <= date)) + total(openSavings(then));
     sum += exchange(money, bankCurrency(BANKS.find(b => b.id === a.bankId)?.region ?? 'sg'), to, rates);
   }
+  for (const f of fundsOf(trusts.filter(e => e.date <= date))) sum += exchange(f.value, bankCurrency(f.region), to, rates);
   for (const l of lots) if (holding(l) && l.price) sum += exchange((l.amount / l.price) * price(l), marketCurrency(l.market), to, rates);
   for (const r of rsus) if (holding(r) && !isPending(r)) sum += exchange(r.shares * price(r), marketCurrency(r.market), to, rates);
   return sum;
+}
+
+// all stocks together in VND: what the held ones cost, and their value on every price day since the
+// first buy (the last one is today). series: each stock's daily prices, by priceKey
+export function stocksInVnd(lots: Lot[], series: Record<string, Price[]>, rates: Rates) {
+  const vnd = (n: number, l: Lot) => exchange(n, marketCurrency(l.market), 'vnd', rates);
+  const first = lots.map(l => l.date).sort()[0];
+  const points = [...new Set(Object.values(series).flatMap(s => s.map(p => p.date)))].filter(d => d >= first).sort().map(date => ({
+    date,
+    value: lots.filter(l => l.date <= date && !(l.sold && l.sold.date <= date))
+      .reduce((sum, l) => sum + vnd((l.amount / (l.price ?? priceOn(series[priceKey(l)], l.date))) * priceOn(series[priceKey(l)], date), l), 0),
+  }));
+  // cost at today's rate, so the profit is the price change only
+  const cost = lots.filter(l => !l.sold).reduce((sum, l) => sum + vnd(l.amount, l), 0);
+  return { points, cost, value: points.at(-1)?.value ?? 0 };
 }

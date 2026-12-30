@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO, subDays, subMonths } from 'date-fns';
-import { ArrowLeftRight, CalendarClock, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -12,6 +12,7 @@ import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
 import { loadExpenses } from '../../lib/financeExpense';
+import { loadTrusts } from '../../lib/financeTrust';
 import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from '../../lib/financeStock';
 import { assetsAt, exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type MoneyEvent, type Rates } from '../../lib/financeOverall';
 import { BalanceChart } from './BalanceChart';
@@ -27,9 +28,10 @@ const PARTS = [
   { key: 'saving', stroke: 'stroke-chart2', fill: 'bg-chart2' },
   { key: 'stock', stroke: 'stroke-chart3', fill: 'bg-chart3' },
   { key: 'rsu', stroke: 'stroke-chart4', fill: 'bg-chart4' },
+  { key: 'trust', stroke: 'stroke-chart5', fill: 'bg-chart5' },
 ] as const;
-const SOURCES = ['change', 'savingInterest', 'vest', 'gain'] as const;
-const SOURCE_ICONS = { change: ArrowLeftRight, savingInterest: PiggyBank, vest: Gift, gain: TrendingUp };
+const SOURCES = ['change', 'savingInterest', 'vest', 'gain', 'trustGain'] as const;
+const SOURCE_ICONS = { change: ArrowLeftRight, savingInterest: PiggyBank, vest: Gift, gain: TrendingUp, trustGain: ChartLine };
 const card = `rounded-2xl border border-peachLight bg-surface p-4 ${cardShadow}`;
 const heading = 'text-sm font-extrabold text-app-text';
 
@@ -180,11 +182,11 @@ const today = () => dateValue(new Date().toISOString());
 // bank data, stocks and RSUs
 function load() {
   const accounts = loadAccounts();
-  return { accounts, lots: loadLots(), rsus: loadRsus(), expenses: loadExpenses() };
+  return { accounts, lots: loadLots(), rsus: loadRsus(), expenses: loadExpenses(), trusts: loadTrusts() };
 }
 
 // today's price of every stock held, and the buy or vest price of entries saved without one
-async function withPrices({ accounts, lots, rsus, expenses }: ReturnType<typeof load>) {
+async function withPrices({ accounts, lots, rsus, expenses, trusts }: ReturnType<typeof load>) {
   const now = today();
   const back = (date: string) => format(subDays(parseISO(date), 10), 'yyyy-MM-dd'); // no price on a weekend
   const price = async (market: Market, symbol: string, date: string) => priceOn(await getPrices(market, symbol, back(date), date), date);
@@ -195,7 +197,7 @@ async function withPrices({ accounts, lots, rsus, expenses }: ReturnType<typeof 
   // for the chart: today and the same day of each of the 12 months before, with every price since then
   const dates = Array.from({ length: 13 }, (_, i) => format(subMonths(parseISO(now), 12 - i), 'yyyy-MM-dd'));
   const series = Object.fromEntries(await Promise.all([...lots, ...rsus].map(async x => [priceKey(x), await getPrices(x.market, x.symbol, back(dates[0]), now)] as const)));
-  return { accounts, lots: priced, rsus: vested, expenses, prices, dates, series };
+  return { accounts, lots: priced, rsus: vested, expenses, trusts, prices, dates, series };
 }
 
 // part of the whole: each slice has its percentage next to it, the legend under the ring names it
