@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowLeftRight, Check, Dices, Dumbbell, Minus, Flame, Plus, Sparkles, Timer } from 'lucide-react';
+import { ArrowLeftRight, Check, Dices, Dumbbell, Footprints, Minus, Flame, Plus, Sparkles, Timer, Zap } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { HistoryCard } from './HistoryCard';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -157,11 +157,9 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
     setError(null);
     setSpin(sp => ({ ...sp, strips: { ...sp.strips, [k]: undefined } })); // a hand change drops the glow
     const v = Math.max(0, n || 0);
-    // the time box is the total; walking keeps its own part, so it never slows down the next roll.
-    // `minutes` can dip below 0 while typing, save() sorts that out
-    setDraft(d => ({ ...d, [k]: k === 'minutes' ? v - (d.walkMinutes ?? 0) : v }));
+    setDraft(d => ({ ...d, [k]: v }));
   }
-  const valueOf = (k: Field) => (k === 'minutes' ? draft.minutes + (draft.walkMinutes ?? 0) : draft[k] ?? 0);
+  const valueOf = (k: Field) => draft[k] ?? 0;
 
   function save() {
     let at = isNew ? atOfDate(date, entry.at) : entry.at;
@@ -175,11 +173,8 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
     if (age <= 0) return setError('gym.needBirthday');
     if (!done.walkKm && EXERCISES.every(k => !done[k])) return setError('gym.empty');
     // the very first record gets a beginner's finish time, an edit can change it
-    const total = done.minutes + (done.walkMinutes ?? 0);
-    const walkMinutes = done.walkKm ? Math.min(done.walkMinutes ?? 0, total) : 0;
-    const times = { minutes: total - walkMinutes, walkMinutes };
-    if (isNew && history.length === 0 && !total) times.minutes = SESSION_MIN;
-    onSave({ ...done, ...times, age, at });
+    const minutes = isNew && history.length === 0 && !done.minutes && EXERCISES.some(k => done[k]) ? SESSION_MIN : done.minutes;
+    onSave({ ...done, minutes, age, at });
   }
 
   const box = 'h-9 min-w-0 rounded-lg border border-peachLight bg-cream text-app-text text-center text-sm font-semibold tabular-nums outline-none focus:border-peachDark';
@@ -194,27 +189,40 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
       className={`${box} ${className}`}
     />
   );
-  const stepBtn = 'w-9 h-9 shrink-0 rounded-full border border-peachDark text-peachDark flex items-center justify-center active:scale-90 transition';
+  const stepBtn = 'w-8 h-8 shrink-0 rounded-full bg-peachLight text-peachDark flex items-center justify-center active:scale-90 transition';
 
-  // a button step is rounded so that decimals stay clean (1.1 + 0.5 is not 1.6000000000000001)
+  // a tile: the label over -, number, +. A button step is rounded so that decimals stay clean (1.1 + 0.5 is not 1.6000000000000001)
   const stepper = (k: Field, label: string, step: number, decimal?: boolean, reel?: ReactNode) => {
     const btn = (sign: 1 | -1, Icon: typeof Plus) => (
       <button onClick={() => setNum(k, Math.round((valueOf(k) + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}>
-        <Icon size={16} strokeWidth={2.6} />
+        <Icon size={15} strokeWidth={2.8} />
       </button>
     );
+    const on = valueOf(k) > 0; // a filled tile lights up
     return (
-      <div key={k} className="flex items-center gap-2">
-        <span className="flex-1 text-sm font-extrabold text-app-text">{label}</span>
-        {btn(-1, Minus)}
-        <div className="relative w-16 flex">
-          {numInput(k, label, 'w-full', decimal)}
-          {reel}
+      <div key={k} className={`rounded-2xl border p-2 transition-colors ${on ? 'border-peachDark/60 bg-peachDark/10' : 'border-peachLight'}`}>
+        <span className="block mb-1.5 text-center text-xs font-extrabold text-textMuted truncate">{label}</span>
+        <div className="flex items-center gap-1.5">
+          {btn(-1, Minus)}
+          <div className="relative flex-1 min-w-0 flex">
+            {numInput(k, label, 'w-full !text-lg !font-extrabold', decimal)}
+            {reel}
+          </div>
+          {btn(1, Plus)}
         </div>
-        {btn(1, Plus)}
       </div>
     );
   };
+
+  const section = (Icon: typeof Plus, title: string, tiles: ReactNode) => (
+    <section>
+      <h2 className="flex items-center gap-2 mb-2 text-sm font-extrabold text-app-text">
+        <Icon size={16} strokeWidth={2.6} className="text-peachDark" />
+        {title}
+      </h2>
+      <div className="grid grid-cols-2 gap-2">{tiles}</div>
+    </section>
+  );
 
   return (
     <FullPageForm
@@ -235,32 +243,37 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
       }
     >
       <div className="flex flex-col gap-3">
-        <div>
-          <span className="block mb-1 text-sm font-extrabold text-app-text">{t('eat.date')}</span>
-          {isNew ? (
-            <DateInput compact value={date} onChange={v => { setDate(v); setError(null); }} />
-          ) : (
-            <div className="rounded-2xl border-2 border-peachLight px-3 py-2 text-sm font-bold text-textMuted">{formatDay(entry.at, lang)}</div>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${isNew ? 'grid-cols-2' : 'grid-cols-[1.4fr_1fr_1fr]'}`}>
+          <div className={isNew ? 'col-span-2' : ''}>
+            <span className="block mb-1 text-xs font-extrabold text-textMuted">{t('eat.date')}</span>
+            {isNew ? (
+              <DateInput compact value={date} onChange={v => { setDate(v); setError(null); }} />
+            ) : (
+              <div className="h-9 flex items-center justify-center rounded-lg border border-peachLight text-sm font-semibold text-textMuted whitespace-nowrap">{formatDay(entry.at, lang)}</div>
+            )}
+          </div>
           {BODY.map(([k, unit]) => (
             <div key={k}>
-              <span className="block mb-1 text-sm font-extrabold text-app-text whitespace-nowrap">{t(`gym.${k}`)}{unit && ` (${unit})`}</span>
+              <span className="block mb-1 text-xs font-extrabold text-textMuted truncate">{t(`gym.${k}`)} ({unit})</span>
               {numInput(k, t(`gym.${k}`), 'w-full', k === 'weight')}
             </div>
           ))}
         </div>
-        {shown.map((k, i) =>
-          stepper(k, t(`gym.${k}`), STEP, false, spin.strips[k] && (
-            <RepReel key={spin.id} strip={spin.strips[k]} ms={REEL_MS + i * 500} onDone={i === shown.length - 1 ? done : undefined} />
-          )),
-        )}
-        {stepper('walkKm', `${t('gym.walk')} (km)`, WALK_STEP, true)}
-        {stepper('minutes', `${t('gym.minutes')} (${t('gym.min')})`, MIN_STEP, true)}
+        {section(Dumbbell, t('gym.exercises'), <>
+          {shown.map((k, i) =>
+            stepper(k, t(`gym.${k}`), STEP, false, spin.strips[k] && (
+              <RepReel key={spin.id} strip={spin.strips[k]} ms={REEL_MS + i * 500} onDone={i === shown.length - 1 ? done : undefined} />
+            )),
+          )}
+          {stepper('minutes', `${t('gym.time')} (${t('gym.min')})`, MIN_STEP, true)}
+        </>)}
+        {section(Footprints, t('gym.walk'), <>
+          {stepper('walkKm', `${t('gym.distance')} (km)`, WALK_STEP, true)}
+          {stepper('walkMinutes', `${t('gym.time')} (${t('gym.min')})`, MIN_STEP, true)}
+        </>)}
         {(() => {
           const cell = (key: 'min' | 'value', label: string, unit: ReactNode) => (
-            <div className="flex-1 min-w-0 h-10 flex items-center pr-1.5 rounded-xl bg-surface text-app-text text-base font-extrabold tabular-nums border border-transparent focus-within:border-peachDark">
+            <div className="flex-1 min-w-0 h-9 flex items-center pr-1.5 rounded-full bg-surface text-app-text text-base font-extrabold tabular-nums border border-transparent focus-within:border-peachDark">
               <NumberInput
                 inputMode="decimal"
                 aria-label={label}
@@ -274,35 +287,41 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
           const unitText = (text: string) => <span className="pr-1.5 text-xs font-bold text-textMuted">{text}</span>;
           const speedUnit = pending.speed ? 'km/h' : 'km';
           return (
-            <div className="flex flex-col gap-3 pt-2">
-              <div role="group" aria-label={t('gym.setType')} className="grid grid-cols-2 gap-3">
-                {(['walk', ...shown] as const).map(kind => (
-                  <button
-                    key={kind}
-                    onClick={() => kind !== pending.kind && typeSet({ kind, value: 0, speed: false })}
-                    aria-pressed={pending.kind === kind}
-                    className={`min-h-9 px-2 py-1 rounded-xl text-xs font-extrabold transition ${pending.kind === kind ? 'bg-gradient-to-b from-peachMid to-peachDark text-white' : 'bg-surface text-textMuted'}`}
-                  >
-                    {t(`gym.${kind}`)}
-                  </button>
-                ))}
+            <section>
+              <h2 className="flex items-center gap-2 mb-2 text-sm font-extrabold text-app-text">
+                <Zap size={16} strokeWidth={2.6} className="text-peachDark" />
+                {t('gym.quickAdd')}
+              </h2>
+              <div className="flex flex-col gap-2 rounded-2xl border border-peachLight p-2">
+                <div role="group" aria-label={t('gym.setType')} className="grid grid-cols-2 gap-1.5">
+                  {(['walk', ...shown] as const).map(kind => (
+                    <button
+                      key={kind}
+                      onClick={() => kind !== pending.kind && typeSet({ kind, value: 0, speed: false })}
+                      aria-pressed={pending.kind === kind}
+                      className={`h-9 px-2 rounded-full text-xs font-extrabold transition ${pending.kind === kind ? 'bg-gradient-to-b from-peachMid to-peachDark text-white' : 'bg-surface text-textMuted'}`}
+                    >
+                      {t(`gym.${kind}`)}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  {cell('min', t('gym.time'), unitText(t('gym.min')))}
+                  {pending.kind === 'walk'
+                    ? cell('value', speedUnit, (
+                        <button onClick={() => typeSet({ speed: !pending.speed })} aria-label={t('gym.switchUnit')} className="shrink-0 h-6 w-12 rounded-full bg-peachLight text-peachDark text-xs font-extrabold flex items-center justify-center gap-0.5">
+                          {speedUnit}
+                          <ArrowLeftRight size={10} strokeWidth={2.6} />
+                        </button>
+                      ))
+                    : cell('value', t('gym.reps'), unitText(t('gym.reps')))}
+                </div>
+                <button onClick={confirmSet} disabled={!ready || rolling} className="h-9 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-40">
+                  <Plus size={16} strokeWidth={2.8} />
+                  {t('gym.addSet')}
+                </button>
               </div>
-              <div className="flex gap-3">
-                {cell('min', t('gym.time'), unitText(t('gym.min')))}
-                {pending.kind === 'walk'
-                  ? cell('value', speedUnit, (
-                      <button onClick={() => typeSet({ speed: !pending.speed })} aria-label={t('gym.switchUnit')} className="shrink-0 h-7 w-12 rounded-md bg-peachLight text-peachDark text-xs font-extrabold flex items-center justify-center gap-0.5">
-                        {speedUnit}
-                        <ArrowLeftRight size={10} strokeWidth={2.6} />
-                      </button>
-                    ))
-                  : cell('value', t('gym.reps'), unitText(t('gym.reps')))}
-              </div>
-              <button onClick={confirmSet} disabled={!ready || rolling} className="h-9 rounded-full bg-peachLight text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-40">
-                <Plus size={14} strokeWidth={2.6} />
-                {t('gym.addSet')}
-              </button>
-            </div>
+            </section>
           );
         })()}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
@@ -375,15 +394,27 @@ export function WorkoutScreen() {
                   onEdit={() => setForm({ entry: e, isNew: false })}
                   onDelete={() => setDeleteAt(e.at)}
                 >
-                  {EXERCISES.filter(k => e[k] > 0).map(k => (
-                    <div key={k} className="flex justify-between text-sm font-bold text-app-text">
-                      <span>{t(`gym.${k}`)}</span>
-                      <span className="text-peachDark tabular-nums">{e[k]}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between text-sm font-bold text-app-text">
-                    <span>{t('gym.walk')}</span>
-                    <span className="text-peachDark tabular-nums">{e.walkKm ? `${e.walkKm} km` : '-'}</span>
+                  {/* the two sections side by side, so each name stays close to its number */}
+                  <div className="grid grid-cols-2 gap-6 px-1">
+                    {[
+                      { title: t('gym.exercises'), min: e.minutes, rows: EXERCISES.filter(k => e[k] > 0).map(k => [t(`gym.${k}`), e[k]] as const) },
+                      { title: t('gym.walk'), min: e.walkMinutes, rows: e.walkKm ? [
+                        [t('gym.distance'), `${e.walkKm} km`] as const,
+                        ...(e.walkMinutes ? [[t('gym.speed'), `${Math.round((e.walkKm * 600) / e.walkMinutes) / 10} km/h`] as const] : []),
+                      ] : [] },
+                    ].map(s => (
+                      <div key={s.title} className="min-w-0">
+                        <p className="mb-1 text-xs font-extrabold text-textMuted truncate">
+                          {s.title}{!!s.min && ` · ${s.min} ${t('gym.min')}`}
+                        </p>
+                        {s.rows.map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-2 text-sm font-bold text-app-text">
+                            <span className="truncate">{label}</span>
+                            <span className="text-peachDark tabular-nums whitespace-nowrap">{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
                   </div>
                 </HistoryCard>
               ))}
