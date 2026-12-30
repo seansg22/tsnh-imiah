@@ -66,8 +66,8 @@ Rules for both:
 
 The sub apps were called Mom and Dad before. Saved strings keep the old names (`localStorage` keys `mom-*` and `dad-*`) because users already have data: never rename them. Old saved page ids are converted by `pageOf` (`src/lib/pageIds.ts`).
 
-- **Pages:** `finance`, `financeIncome` (the 2 Overall views), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
-- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income), Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
+- **Pages:** `finance`, `financeIncome` (the 2 Overall views; Income is hidden: not in the bar, and `pageOf` sends it to Assets), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
+- **Bottom bar:** 4 columns: Apps (`appOptions`), Assets, Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
 - **Colors:** see `Sub app theme colors` above.
 - The `Changing saved data` rules apply to every page here.
 - **Plan:** Bank also holds cards; Overall subtracts card debt.

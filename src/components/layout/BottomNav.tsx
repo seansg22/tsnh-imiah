@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Landmark, Gift, PiggyBank, ChartLine } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Landmark, Gift, PiggyBank, ChartLine } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -40,12 +40,9 @@ const gymTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'workout',  icon: Dumbbell,        label: 'nav.gymWorkout'  },
 ];
 
-// Finance bar: the app menu, the Overall dropdown, Banks, the Invest dropdown
-const overallOptions: typeof gymTabs = [
-  { page: 'finance',       icon: ChartPie,      label: 'nav.financeAssets' },
-  { page: 'financeIncome', icon: Coins,         label: 'nav.financeIncome' },
-];
+// Finance bar: the app menu, Assets, Banks, the Invest dropdown. The Income page is hidden
 const financeTabs: typeof gymTabs = [
+  { page: 'finance', icon: ChartPie, label: 'nav.financeAssets' },
   { page: 'bank', icon: Landmark, label: 'nav.financeBank' },
 ];
 const investOptions: typeof gymTabs = [
@@ -174,7 +171,6 @@ export function BottomNav() {
             {gymTabs.map(item => tabButton(item))}
           </> : isFinance ? <>
             {dropdown(appOptions, LayoutGrid, 'nav.apps', false, financeTab)}
-            {dropdown(overallOptions, ChartPie, 'nav.overall', overallOptions.some(o => o.page === state.currentPage), financeTab)}
             {financeTabs.map(item => tabButton(item, financeTab))}
             {dropdown(investOptions, TrendingUp, 'nav.financeInvest', investOptions.some(o => o.page === state.currentPage), financeTab, 'right-0')}
           </> : <>

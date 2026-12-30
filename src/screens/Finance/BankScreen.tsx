@@ -693,7 +693,7 @@ export function BankScreen() {
             {t('finance.add')}
           </button>
         </div>
-        <div className="mt-4 flex flex-col gap-4">
+        <div className="mt-4 flex flex-col gap-5">
           {accounts.length === 0 && <EmptyState Icon={Landmark} title={t('bank.empty')} hint={t('bank.emptyHint')} />}
           {accounts.map(a => <AccountCard key={a.id} {...handlers(a)} onOpen={() => setOpenId(a.id)} />)}
         </div>

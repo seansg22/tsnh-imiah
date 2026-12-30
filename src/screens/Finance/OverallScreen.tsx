@@ -293,7 +293,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   const sum = values.reduce((s, v) => s + v, 0);
   return (
     <>
-      <div className="fade-in px-4 pt-6 pb-4 space-y-3">
+      <div className="fade-in px-4 pt-6 pb-4 space-y-4">
         <div>
           <h1 className="text-2xl font-extrabold text-app-text">{t(TITLES[view])}</h1>
           {view === 'assets' && <p className="text-sm text-textMuted mt-1">{t('overall.subtitle')}</p>}
