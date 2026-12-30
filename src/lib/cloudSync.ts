@@ -83,7 +83,7 @@ export function logout() {
 }
 
 const syncKeys = () =>
-  Object.keys(localStorage).filter(k => !k.startsWith('sync:') && !LOCAL_ONLY.includes(k));
+  Object.keys(localStorage).filter(k => !k.startsWith('sync:') && !k.startsWith('view:') && !LOCAL_ONLY.includes(k));
 
 function snapshot(): Snapshot {
   const data: Snapshot = {};

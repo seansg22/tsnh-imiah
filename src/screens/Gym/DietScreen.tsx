@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
 import { HistoryCard } from './HistoryCard';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 
 import { addEntry, atOfDate, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, onePerDay, rollDay, searchDishes, splitMatch, withCurrent, type Dish, type Entry } from '../../lib/gymFood';
 import { LUNCH } from '../../data/gymLunch';
@@ -228,13 +229,13 @@ type FormError = 'eat.tooMuch' | 'eat.dateTaken';
 // Save is always clickable, it shows an error instead when the day is over MAX_KCAL or the date already has a record.
 function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; isNew: boolean; history: Entry[]; onSave: (e: Entry) => void; onClose: () => void }) {
   const { t, lang } = useLang();
-  const [draft, setDraft] = useState(entry);
-  const [date, setDate] = useState(dateValue(entry.at));
+  const [draft, setDraft] = useSaved(`${FIELD}draft`, entry);
+  const [date, setDate] = useSaved(`${FIELD}date`, dateValue(entry.at));
   const [errors, setErrors] = useState<FormError[]>([]);
-  const [picking, setPicking] = useState<{ field: Field; label: string; list: Dish[]; optional?: boolean } | null>(null);
+  const [picking, setPicking] = useSaved<Field | null>(`${FIELD}picking`, null); // the slot whose dish list is open
   const [spins, setSpins] = useState<Partial<Record<Field, Spin>>>({}); // a slot shows its reel after a system pick, until the user picks by hand
   const [rolling, setRolling] = useState(false);
-  const [rolls, setRolls] = useState(0);
+  const [rolls, setRolls] = useSaved(`${FIELD}rolls`, 0);
   const total = dayKcal(draft);
   const done = useCallback(() => setRolling(false), []);
 
@@ -263,8 +264,16 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
     onSave({ ...draft, at });
   }
 
+  const SLOTS: Record<Field, { label: string; Icon: React.ElementType; list: Dish[]; optional?: boolean }> = {
+    morning: { label: t('eat.morning'), Icon: Sunrise, list: MORNING },
+    morningDrink: { label: t('eat.drink'), Icon: Coffee, list: MORNING_DRINKS, optional: true },
+    lunch: { label: t('eat.lunch'), Icon: Sun, list: LUNCH },
+    lunchDrink: { label: t('eat.drink'), Icon: Coffee, list: LUNCH_DRINKS, optional: true },
+  };
+
   // a render function, not a component: a component declared here would remount on every change
-  function pick({ label, Icon, field, list, optional }: { label: string; Icon: React.ElementType; field: Field; list: Dish[]; optional?: boolean }) {
+  function pick(field: Field) {
+    const { label, Icon } = SLOTS[field];
     const spin = spins[field];
     return (
       <div>
@@ -273,7 +282,7 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
           {label}
         </span>
         <button
-          onClick={() => setPicking({ field, label, list, optional })}
+          onClick={() => setPicking(field)}
           disabled={rolling}
           className="block w-full text-left active:scale-[0.99] transition"
         >
@@ -315,10 +324,10 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
               </div>
             )}
           </div>
-          {pick({ label: t('eat.morning'), Icon: Sunrise, field: 'morning', list: MORNING })}
-          {pick({ label: t('eat.drink'), Icon: Coffee, field: 'morningDrink', list: MORNING_DRINKS, optional: true })}
-          {pick({ label: t('eat.lunch'), Icon: Sun, field: 'lunch', list: LUNCH })}
-          {pick({ label: t('eat.drink'), Icon: Coffee, field: 'lunchDrink', list: LUNCH_DRINKS, optional: true })}
+          {pick('morning')}
+          {pick('morningDrink')}
+          {pick('lunch')}
+          {pick('lunchDrink')}
           <div className={`text-center text-sm font-extrabold ${!rolling && total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
             {t('eat.totalDay', { kcal: rolling ? '-' : total, max: MAX_KCAL })}
           </div>
@@ -348,15 +357,15 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
 
       {picking && (
         <DishPicker
-          title={picking.label}
-          options={withCurrent(picking.list, draft[picking.field])}
-          current={draft[picking.field]}
-          optional={picking.optional}
+          title={SLOTS[picking].label}
+          options={withCurrent(SLOTS[picking].list, draft[picking])}
+          current={draft[picking]}
+          optional={SLOTS[picking].optional}
           onClose={() => setPicking(null)}
           onPick={dish => {
             setErrors([]);
-            setDraft(d => ({ ...d, [picking.field]: dish }));
-            setSpins(sp => ({ ...sp, [picking.field]: undefined }));
+            setDraft(d => ({ ...d, [picking]: dish }));
+            setSpins(sp => ({ ...sp, [picking]: undefined }));
             setPicking(null);
           }}
         />
@@ -367,7 +376,7 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Entry; i
 
 export function DietScreen() {
   const { t, lang } = useLang();
-  const [form, setForm] = useState<{ entry: Entry; isNew: boolean } | null>(null); // a new record starts with a system pick for today
+  const [form, setForm] = useSavedForm<{ entry: Entry; isNew: boolean }>('diet.form'); // a new record starts with a system pick for today
   const [deleteAt, setDeleteAt] = useState<string | null>(null); // the entry waiting for "are you sure"
   const [history, setHistory] = useState<Entry[]>(loadHistory);
 

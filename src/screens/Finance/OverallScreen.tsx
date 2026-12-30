@@ -5,6 +5,7 @@ import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { BANKS } from '../../data/banks';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/gymFood';
@@ -105,7 +106,7 @@ function Help({ onClose }: { onClose: () => void }) {
 function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { perMonth: number; lines: Line[]; currency: Currency; original?: Rates; unsold: boolean; onUnsold: (v: boolean) => void }) {
   const { t, lang } = useLang();
   const [months, setMonths] = useState(1); // 1: per month, 12: per year
-  const [help, setHelp] = useState(false);
+  const [help, setHelp] = useSaved('overall.help', false);
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   const scaled = lines.map(l => ({ ...l, amount: l.amount * months }));
   const all = scaled.filter(l => SOURCES.some(p => p === l.part));
@@ -236,8 +237,8 @@ function Donut({ values }: { values: number[] }) {
 
 function RatesForm({ rates, onSave, onClose }: { rates: Rates; onSave: (r: Rates) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [sgdText, setSgd] = useState(String(rates.sgd));
-  const [usdText, setUsd] = useState(String(rates.usd));
+  const [sgdText, setSgd] = useSaved(`${FIELD}sgd`, String(rates.sgd));
+  const [usdText, setUsd] = useSaved(`${FIELD}usd`, String(rates.usd));
   const [tried, setTried] = useState(false);
   const sgd = parseAmount(sgdText, 'vn');
   const usd = parseAmount(usdText, 'vn');
@@ -270,7 +271,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
     return saved === 'sgd' || saved === 'usd' || saved === 'original' ? saved : 'vnd';
   });
   const [unsold, setUnsold] = useState(() => localStorage.getItem(UNSOLD_KEY) === '1');
-  const [editRates, setEditRates] = useState(false);
+  const [editRates, setEditRates] = useSavedForm<boolean>('overall.rates');
 
   // a cloud sync may change the saved data while this page is open, and a new day may start in the background
   useEffect(() => {

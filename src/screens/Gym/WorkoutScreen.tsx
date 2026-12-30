@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/shared/EmptyState';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { addEntry, atOfDate, dateValue } from '../../lib/gymFood';
 import { ACTIVE, ageOn, EMPTY, EXERCISES, rollWorkout, ROUND, SESSION_MIN, START, addSet, workoutKcal, type Workout, type WorkoutSet } from '../../lib/gymWorkout';
 
@@ -115,15 +116,15 @@ function NumberInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTML
 // one modal for a new record (date input, today by default) and an edit (the date cannot change)
 function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose }: { birthday: string; entry: Workout; rolled?: boolean; isNew: boolean; history: Workout[]; onSave: (e: Workout) => void; onClose: () => void }) {
   const { t, lang } = useLang();
-  const [draft, setDraft] = useState(entry);
-  const [date, setDate] = useState(dateValue(entry.at));
+  const [draft, setDraft] = useSaved(`${FIELD}draft`, entry);
+  const [date, setDate] = useSaved(`${FIELD}date`, dateValue(entry.at));
   const [error, setError] = useState<'gym.empty' | 'gym.needBody' | 'gym.needBirthday' | null>(null);
-  const [hasRolled, setRolled] = useState(rolled); // the button then says "Pick again"
+  const [hasRolled, setRolled] = useSaved(`${FIELD}rolled`, rolled); // the button then says "Pick again"
   const [rolling, setRolling] = useState(false); // until the last reel lands
   const [spin, setSpin] = useState<{ id: number; strips: Partial<Record<Field, number[]>> }>({ id: 0, strips: {} });
   const done = useCallback(() => setRolling(false), []);
   // the numbers can be edited directly, or built up by adding one set at a time
-  const [pending, setPending] = useState<WorkoutSet>({ kind: 'walk', min: 0, value: 0 }); // the one being typed
+  const [pending, setPending] = useSaved<WorkoutSet>(`${FIELD}pending`, { kind: 'walk', min: 0, value: 0 }); // the one being typed
   const ready = pending.value > 0 && (!pending.speed || pending.min > 0); // a speed needs its minutes
 
   function typeSet(patch: Partial<WorkoutSet>) {
@@ -312,7 +313,7 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
 
 export function WorkoutScreen() {
   const { t, lang } = useLang();
-  const [form, setForm] = useState<{ entry: Workout; rolled?: boolean; isNew: boolean } | null>(null);
+  const [form, setForm] = useSavedForm<{ entry: Workout; rolled?: boolean; isNew: boolean }>('workout.form');
   const [deleteAt, setDeleteAt] = useState<string | null>(null); // the entry waiting for "are you sure"
   const [history, setHistory] = useState<Workout[]>(loadHistory);
 

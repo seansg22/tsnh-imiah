@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FIELD, useSaved } from '../../hooks/useSaved';
 import { BANKS } from '../../data/banks';
 import { balance, loadAccounts } from '../../lib/financeBank';
 import { loadHoldings, tradesOf, type Market } from '../../lib/financeStock';
@@ -8,7 +9,7 @@ export const OTHER = 'other'; // sale money kept outside the app: no account get
 
 // 'any' (expenses): every account, each in its own currency. initial: the account saved before
 export function useAccount(market: Market | 'any' | undefined, pickOnly = true, initial?: string) {
-  const [chosen, setChosen] = useState(initial);
+  const [chosen, setChosen] = useSaved(`${FIELD}account`, initial);
   const [lots] = useState(loadHoldings);
   const wanted = market === 'any' ? undefined : market === 'hose' ? 'vn' : 'sg';
   const accounts = market ? loadAccounts().flatMap(a => {

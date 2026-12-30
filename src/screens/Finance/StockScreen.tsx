@@ -11,6 +11,7 @@ import { AccountSelect } from './AccountSelect';
 import { useAccount } from './useAccount';
 import { priceString, useDayPrice } from './dayPrice';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { BigInput, Chips, label, Result } from './formParts';
@@ -109,11 +110,11 @@ function SgdInput({ name, value, onChange }: { name: string; value: string; onCh
 
 function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [pick, setPick] = useState<Pick>();
-  const [mode, setMode] = useState<Mode>('shares');
-  const [text, setText] = useState(''); // shares or money, by mode
-  const [typedPrice, setTypedPrice] = useState<string | null>(null); // null: not touched, show the suggestion
-  const [date, setDate] = useState(today);
+  const [pick, setPick] = useSaved<Pick | undefined>(`${FIELD}pick`, undefined);
+  const [mode, setMode] = useSaved<Mode>(`${FIELD}mode`, 'shares');
+  const [text, setText] = useSaved(`${FIELD}text`, ''); // shares or money, by mode
+  const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, null); // null: not touched, show the suggestion
+  const [date, setDate] = useSaved(`${FIELD}date`, today);
   const [tried, setTried] = useState(false);
   const region = !pick || pick.market === 'hose' ? 'vn' : 'sg'; // 'sg' is the format with cents
   const currency = region === 'vn' ? 'VND' : 'USD';
@@ -124,7 +125,7 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   const input = parseAmount(text, region);
   const amount = mode === 'money' ? input : input && price ? Math.round(input * price * 100) / 100 : null;
   const bank = useAccount(pick?.market);
-  const [sgdText, setSgdText] = useState('');
+  const [sgdText, setSgdText] = useSaved(`${FIELD}sgdText`, '');
   const paid = pick?.market === 'hose' ? amount && Math.round(amount) : parseAmount(sgdText, 'sg');
   const short = !!paid && !!bank.account && paid > bank.account.left;
   const error = short ? 'bank.notEnough' // shown right away, not only on save
@@ -176,10 +177,10 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
 // ownedAt: for pooled RSUs, how many shares can be sold on a date
 export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?: (date: string) => number; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [mode, setMode] = useState<Mode>('shares');
-  const [typed, setTyped] = useState<string | null>(null); // shares or money; null in shares mode: all of them
-  const [typedPrice, setTypedPrice] = useState<string | null>(null);
-  const [date, setDate] = useState(today);
+  const [mode, setMode] = useSaved<Mode>(`${FIELD}mode`, 'shares');
+  const [typed, setTyped] = useSaved<string | null>(`${FIELD}typed`, null); // shares or money; null in shares mode: all of them
+  const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, null);
+  const [date, setDate] = useSaved(`${FIELD}date`, today);
   const [tried, setTried] = useState(false);
   const sharesKey = ownedAt ? 'rsu.count' : 'stock.shares'; // ownedAt is only given for RSUs
   const region = lot.market === 'hose' ? 'vn' : 'sg';
@@ -199,7 +200,7 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   const tooMany = !!shares && !!owned && shares > owned + 0.0001;
   const badDate = date < lot.date || date > today();
   const bank = useAccount(lot.market, false); // where the money goes is always the user's choice
-  const [sgdText, setSgdText] = useState('');
+  const [sgdText, setSgdText] = useSaved(`${FIELD}sgdText`, '');
   const received = lot.market === 'hose' ? shares && price && Math.round(shares * price) : parseAmount(sgdText, 'sg');
   const error = tooMany ? 'stock.tooMany' // shown right away, not only on save
     : !tried ? null
@@ -364,7 +365,7 @@ function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot)
 export function StockScreen() {
   const { t } = useLang();
   const [lots, setLots] = useState(loadLots);
-  const [form, setForm] = useState<'buy' | Lot | null>(null); // a lot: selling it
+  const [form, setForm] = useSavedForm<string>('stock.form'); // 'buy', or the id of the lot being sold
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [filter, setFilter] = useState<Market | 'all'>('all');
 
@@ -396,6 +397,8 @@ export function StockScreen() {
   const held = MARKETS.filter(m => sorted.some(g => g[0].market === m.key));
   const shown = held.filter(m => m.key === filter);
 
+  const selling = lots.find(l => l.id === form && !l.sold);
+
   return (
     <>
       <div className="fade-in px-4 pt-6">
@@ -421,7 +424,7 @@ export function StockScreen() {
             <section key={m.key} className="mt-5">
               <h2 className="mb-2 text-xs font-extrabold text-textMuted">{m.name}</h2>
               <div className="flex flex-col gap-2">
-                {group.map(g => <StockCard key={g[0].symbol} lots={g} onSell={setForm} onDelete={setDeleteIds} />)}
+                {group.map(g => <StockCard key={g[0].symbol} lots={g} onSell={l => setForm(l.id)} onDelete={setDeleteIds} />)}
               </div>
             </section>
           );
@@ -434,8 +437,8 @@ export function StockScreen() {
         />
       )}
       {form === 'buy' && <BuyForm onClose={() => setForm(null)} onSave={lot => update(list => [...list, lot])} />}
-      {form && form !== 'buy' && (
-        <SellForm lot={form} onClose={() => setForm(null)} onSave={(part, sold) => { const id = crypto.randomUUID(); update(list => list.flatMap(x => (x.id === form.id ? sellLot(x, part, sold, id) : [x]))); }} />
+      {selling && (
+        <SellForm lot={selling} onClose={() => setForm(null)} onSave={(part, sold) => { const id = crypto.randomUUID(); update(list => list.flatMap(x => (x.id === selling.id ? sellLot(x, part, sold, id) : [x]))); }} />
       )}
     </>
   );

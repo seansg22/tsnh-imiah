@@ -11,6 +11,7 @@ import { BANKS, glowOf, type Bank, type Region } from '../../data/banks';
 import { BalanceChart } from './BalanceChart';
 import { BigInput, Chips, label, Logo, Result } from './formParts';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { loadHoldings, tradesOf } from '../../lib/financeStock';
 import { dateValue } from '../../lib/gymFood';
 import { store } from '../../lib/financePost';
@@ -71,9 +72,10 @@ function BankSelect({ value, onChange }: { value?: Bank; onChange: (b: Bank) => 
 // a new account, or an edit of one (the bank cannot change: it decides the currency of the deposits)
 function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSave: (a: BankAccount) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [bank, setBank] = useState(account && bankOf(account.bankId));
-  const [name, setName] = useState(account?.name ?? '');
-  const [number, setNumber] = useState(account?.number ?? '');
+  const [pickedId, setPickedId] = useSaved(`${FIELD}bank`, account?.bankId);
+  const bank = pickedId ? bankOf(pickedId) : undefined;
+  const [name, setName] = useSaved(`${FIELD}name`, account?.name ?? '');
+  const [number, setNumber] = useSaved(`${FIELD}number`, account?.number ?? '');
   const [tried, setTried] = useState(false);
   const bankId = account?.bankId ?? bank?.id;
   const error = !tried ? null : !bankId ? 'bank.needBank' : !name.trim() ? 'bank.needName' : null;
@@ -92,7 +94,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
           {account ? (
             <div className="flex h-9 items-center gap-2 text-sm font-semibold text-textMuted"><Logo bank={bank} small />{bank?.name}</div>
           ) : (
-            <BankSelect value={bank} onChange={setBank} />
+            <BankSelect value={bank} onChange={b => setPickedId(b.id)} />
           )}
         </div>
         <label className="block">
@@ -147,7 +149,7 @@ function BigAmount({ region, text, onChange, autoFocus }: { region: Region; text
 // type what the bank shows today
 function UpdateForm({ account, onSave, onClose }: { account: BankAccount; onSave: (typed: number) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [text, setText] = useState('');
+  const [text, setText] = useSaved(`${FIELD}text`, '');
   const [tried, setTried] = useState(false);
   const region = bankOf(account.bankId)?.region ?? 'sg';
   const left = balance(account, tradesOf(loadHoldings(), account.id));
@@ -174,15 +176,15 @@ function UpdateForm({ account, onSave, onClose }: { account: BankAccount; onSave
 function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAccount; from?: Saving; edit?: Saving; onSave: (entries: Saving[]) => void; onClose: () => void }) {
   const { t } = useLang();
   const region = bankOf(account.bankId)?.region ?? 'sg';
-  const [text, setText] = useState(() => (edit ? String(edit.amount) : from ? String(total([from, { ...from, amount: interestOf(from, region) }])) : ''));
-  const [date, setDate] = useState(() => edit?.date ?? dateValue(new Date().toISOString()));
-  const [note, setNote] = useState(edit?.note ?? '');
+  const [text, setText] = useSaved(`${FIELD}text`, () => (edit ? String(edit.amount) : from ? String(total([from, { ...from, amount: interestOf(from, region) }])) : ''));
+  const [date, setDate] = useSaved(`${FIELD}date`, () => edit?.date ?? dateValue(new Date().toISOString()));
+  const [note, setNote] = useSaved(`${FIELD}note`, edit?.note ?? '');
   const [tried, setTried] = useState(false);
   const amount = parseAmount(text, region);
-  const [rateText, setRateText] = useState(() => (edit ? String(edit.rate) : from ? String(from.rate) : ''));
-  const [months, setMonths] = useState(edit?.months ?? from?.months ?? 0);
-  const [partsText, setPartsText] = useState('1');
-  const [deduct, setDeduct] = useState(!edit?.noDeduct);
+  const [rateText, setRateText] = useSaved(`${FIELD}rateText`, () => (edit ? String(edit.rate) : from ? String(from.rate) : ''));
+  const [months, setMonths] = useSaved(`${FIELD}months`, edit?.months ?? from?.months ?? 0);
+  const [partsText, setPartsText] = useSaved(`${FIELD}partsText`, '1');
+  const [deduct, setDeduct] = useSaved(`${FIELD}deduct`, !edit?.noDeduct);
   const rate = parseRate(rateText);
   // the matured money counts as already back in the account
   // an edited saving counts as not made yet
@@ -283,12 +285,12 @@ function Outside() {
 // money from this account to another one; between Vietnam and Singapore a rate is needed
 function TransferForm({ account, others, onSave, onClose }: { account: BankAccount; others: BankAccount[]; onSave: (toId: string, sent: number, received: number, date: string, note?: string) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [toId, setToId] = useState('');
+  const [toId, setToId] = useSaved(`${FIELD}toId`, '');
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [rateText, setRateText] = useState('');
-  const [date, setDate] = useState(() => dateValue(new Date().toISOString()));
-  const [note, setNote] = useState('');
+  const [text, setText] = useSaved(`${FIELD}text`, '');
+  const [rateText, setRateText] = useSaved(`${FIELD}rateText`, '');
+  const [date, setDate] = useSaved(`${FIELD}date`, () => dateValue(new Date().toISOString()));
+  const [note, setNote] = useSaved(`${FIELD}note`, '');
   const [tried, setTried] = useState(false);
   const region = bankOf(account.bankId)?.region ?? 'sg';
   const to = others.find(a => a.id === toId);
@@ -496,12 +498,12 @@ function Savings({ detail, onEdit, savings, region, onAdd, onCloseEarly, onTake,
 // end a saving before its date: the money goes back to the account with the interest the bank really paid
 function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region: Region; onSave: (closed: NonNullable<Saving['closed']>) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [text, setText] = useState('0');
-  const [byRate, setByRate] = useState(false); // type the interest as money, or as %/year for the days held
+  const [text, setText] = useSaved(`${FIELD}text`, '0');
+  const [byRate, setByRate] = useSaved(`${FIELD}byRate`, false); // type the interest as money, or as %/year for the days held
   const today = dateValue(new Date().toISOString());
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useSaved(`${FIELD}date`, today);
   const badDate = date < saving.date || date > today; // it cannot end before it started, or in the future
-  const [credit, setCredit] = useState(true);
+  const [credit, setCredit] = useSaved(`${FIELD}credit`, true);
   const rate = /^0*$/.test(text.trim()) ? 0 : parseRate(text);
   const interest = !byRate ? parseInterest(text, region)
     : rate === null ? null : interestForDays(saving.amount, rate, saving.date, date, region);
@@ -668,9 +670,10 @@ function AccountDetail({ account, onTransfer, onEdit, onUpdate, onMove, onEditSa
 export function BankScreen() {
   const { t } = useLang();
   const [accounts, setAccounts] = useState(loadAccounts);
-  const [form, setForm] = useState<{ type: 'account'; account?: BankAccount } | { type: 'update' | 'transfer'; account: BankAccount } | { type: 'move'; account: BankAccount; from?: Saving; edit?: Saving } | { type: 'close'; account: BankAccount; saving: Saving } | null>(null);
+  // ids only: the form survives reopening the app, and reads the account as it is now
+  const [form, setForm] = useSavedForm<{ type: 'account'; id?: string } | { type: 'update' | 'transfer'; id: string } | { type: 'move'; id: string; fromId?: string; editId?: string } | { type: 'close'; id: string; savingId: string }>('bank.form');
 
-  const [openId, setOpenId] = useState<string | null>(null); // the account shown on the detail page
+  const [openId, setOpenId] = useSaved<string | null>('bank.open', null); // the account shown on the detail page
   const [deleteId, setDeleteId] = useState<string | null>(null); // the account waiting for "are you sure"
 
   // a cloud sync may change the saved data while this page is open
@@ -691,13 +694,21 @@ export function BankScreen() {
   const opened = accounts.find(a => a.id === openId); // gone once deleted, so the page closes itself
   const handlers = (a: BankAccount) => ({
     account: a,
-    onEdit: () => setForm({ type: 'account', account: a }),
-    onUpdate: () => setForm({ type: 'update', account: a }),
-    onTransfer: () => setForm({ type: 'transfer', account: a }),
-    onMove: () => setForm({ type: 'move', account: a }),
+    onEdit: () => setForm({ type: 'account', id: a.id }),
+    onUpdate: () => setForm({ type: 'update', id: a.id }),
+    onTransfer: () => setForm({ type: 'transfer', id: a.id }),
+    onMove: () => setForm({ type: 'move', id: a.id }),
     onTake: (s: Saving) => update(list => list.map(x => (x.id === a.id ? closeMatured(x, s.id, bankOf(x.bankId)?.region ?? 'sg') : x))),
-    onReinvest: (s: Saving) => setForm({ type: 'move', account: a, from: s }),
+    onReinvest: (s: Saving) => setForm({ type: 'move', id: a.id, fromId: s.id }),
   });
+
+  // a restored form is dropped when its account or saving is gone (e.g. synced from another device)
+  const target = form && accounts.find(a => a.id === form.id);
+  // open ones only, so a restored form never closes a saving twice
+  const savingOf = (id?: string) => (target ? openSavings(target).find(s => s.id === id) : undefined);
+  const from = form?.type === 'move' ? savingOf(form.fromId) : undefined;
+  const edited = form?.type === 'move' ? savingOf(form.editId) : undefined;
+  const closing = form?.type === 'close' ? savingOf(form.savingId) : undefined;
 
   return (
     <>
@@ -725,8 +736,8 @@ export function BankScreen() {
         >
           <AccountDetail
             {...handlers(opened)}
-            onEditSaving={s => setForm({ type: 'move', account: opened, edit: s })}
-            onCloseEarly={s => setForm({ type: 'close', account: opened, saving: s })}
+            onEditSaving={s => setForm({ type: 'move', id: opened.id, editId: s.id })}
+            onCloseEarly={s => setForm({ type: 'close', id: opened.id, savingId: s.id })}
           />
           <button onClick={() => setDeleteId(opened.id)} className="w-full h-10 rounded-full bg-red-500 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
             <Trash2 size={16} strokeWidth={2.4} />
@@ -740,50 +751,50 @@ export function BankScreen() {
           onCancel={() => setDeleteId(null)}
         />
       )}
-      {form?.type === 'account' && (
+      {form?.type === 'account' && (!form.id || target) && (
         <AccountForm
-          account={form.account}
+          account={target ?? undefined}
           onClose={() => setForm(null)}
-          onSave={a => update(list => (form.account ? list.map(x => (x.id === a.id ? { ...x, name: a.name, number: a.number } : x)) : [...list, a]))}
+          onSave={a => update(list => (form.id ? list.map(x => (x.id === a.id ? { ...x, name: a.name, number: a.number } : x)) : [...list, a]))}
         />
       )}
-      {form?.type === 'close' && (
+      {target && closing && (
         <CloseForm
-          saving={form.saving}
-          region={bankOf(form.account.bankId)?.region ?? 'sg'}
+          saving={closing}
+          region={bankOf(target.bankId)?.region ?? 'sg'}
           onClose={() => setForm(null)}
-          onSave={closed => update(list => list.map(x => (x.id !== form.account.id ? x : {
+          onSave={closed => update(list => list.map(x => (x.id !== target.id ? x : {
             ...x,
-            savings: x.savings.map(s => (s.id === form.saving.id ? { ...s, closed } : s)),
+            savings: x.savings.map(s => (s.id === closing.id ? { ...s, closed } : s)),
           })))}
         />
       )}
-      {form?.type === 'transfer' && (
+      {form?.type === 'transfer' && target && (
         <TransferForm
-          account={form.account}
-          others={accounts.filter(a => a.id !== form.account.id)}
+          account={target}
+          others={accounts.filter(a => a.id !== target.id)}
           onClose={() => setForm(null)}
-          onSave={(toId, sent, received, date, note) => update(list => transfer(list, form.account.id, toId, sent, received, date, note))}
+          onSave={(toId, sent, received, date, note) => update(list => transfer(list, target.id, toId, sent, received, date, note))}
         />
       )}
-      {form?.type === 'update' && (
+      {form?.type === 'update' && target && (
         <UpdateForm
-          account={form.account}
+          account={target}
           onClose={() => setForm(null)}
-          onSave={typed => update(list => list.map(x => (x.id === form.account.id ? updateBalance(x, typed, dateValue(new Date().toISOString()), tradesOf(loadHoldings(), x.id)) : x)))}
+          onSave={typed => update(list => list.map(x => (x.id === target.id ? updateBalance(x, typed, dateValue(new Date().toISOString()), tradesOf(loadHoldings(), x.id)) : x)))}
         />
       )}
-      {form?.type === 'move' && (
+      {form?.type === 'move' && target && (!form.fromId || from) && (!form.editId || edited) && (
         <SavingForm
-          account={form.account}
-          from={form.from}
-          edit={form.edit}
+          account={target}
+          from={from}
+          edit={edited}
           onClose={() => setForm(null)}
           onSave={entries => update(list => list.map(x => {
-            if (x.id !== form.account.id) return x;
-            const base = form.from ? closeMatured(x, form.from.id, bankOf(x.bankId)?.region ?? 'sg') : x;
+            if (x.id !== target.id) return x;
+            const base = from ? closeMatured(x, from.id, bankOf(x.bankId)?.region ?? 'sg') : x;
             // an edit keeps its place in the list, and any field the form does not have
-            if (form.edit) return { ...x, savings: x.savings.map(s => (s.id === form.edit!.id ? { ...s, ...entries[0] } : s)) };
+            if (edited) return { ...x, savings: x.savings.map(s => (s.id === edited.id ? { ...s, ...entries[0] } : s)) };
             return { ...base, savings: [...base.savings, ...entries] };
           }))}
         />

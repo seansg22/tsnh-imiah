@@ -8,6 +8,7 @@ import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
+import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { parseAmount } from '../../lib/financeBank';
@@ -25,10 +26,10 @@ const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDig
 function RsuForm({ rsu, onSave, onClose }: { rsu?: Rsu; onSave: (r: Rsu) => void; onClose: () => void }) {
   const { t } = useLang();
   const stock = rsu ?? COMPANY; // an entry saved before keeps its stock
-  const [text, setText] = useState(rsu ? String(rsu.shares) : '');
-  const [date, setDate] = useState(rsu?.date ?? today);
+  const [text, setText] = useSaved(`${FIELD}text`, rsu ? String(rsu.shares) : '');
+  const [date, setDate] = useSaved(`${FIELD}date`, rsu?.date ?? today);
   const [tried, setTried] = useState(false);
-  const [typedPrice, setTypedPrice] = useState<string | null>(rsu?.price === undefined ? null : String(rsu.price)); // null: show the suggestion
+  const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, rsu?.price === undefined ? null : String(rsu.price)); // null: show the suggestion
   const region = stock.market === 'hose' ? 'vn' : 'sg';
   const dayPrice = useDayPrice(stock.market, stock.symbol, date);
   const priceText = typedPrice ?? priceString(dayPrice, stock.market);
@@ -166,7 +167,7 @@ function UnvestedCard({ rsu, prices, onEdit, onDelete }: { rsu: Rsu; prices?: Pr
 }
 
 // tap a row for its actions. A vest that has parts sold has none: delete the sale first
-function History({ rows, prices, onEdit, onDelete, onUndo }: { rows: ReturnType<typeof rsuHistory>; prices: Record<string, Price[]>; onEdit: (rsu: Rsu, ids: string[]) => void; onDelete: (ids: string[]) => void; onUndo: (ids: string[]) => void }) {
+function History({ rows, prices, onEdit, onDelete, onUndo }: { rows: ReturnType<typeof rsuHistory>; prices: Record<string, Price[]>; onEdit: (ids: string[]) => void; onDelete: (ids: string[]) => void; onUndo: (ids: string[]) => void }) {
   const { t, lang } = useLang();
   const [openRow, setOpenRow] = useState('');
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short' });
@@ -206,7 +207,7 @@ function History({ rows, prices, onEdit, onDelete, onUndo }: { rows: ReturnType<
                   {open && !locked && (
                     <div className="flex justify-end gap-2 pb-3">
                       {!sell && (
-                        <button onClick={() => onEdit({ ...rsus[0], shares }, ids)} className={action}>
+                        <button onClick={() => onEdit(ids)} className={action}>
                           <Pencil size={14} />
                           {t('rsu.edit')}
                         </button>
@@ -241,7 +242,7 @@ export function RsuScreen() {
   const { t } = useLang();
   const [rsus, setRsus] = useState(loadRsus);
   const [prices, setPrices] = useState<Record<string, Price[]>>({});
-  const [form, setForm] = useState<{ type: 'add' } | { type: 'edit'; rsu: Rsu; ids: string[] } | { type: 'sell'; pool: Rsu[] } | null>(null);
+  const [form, setForm] = useSavedForm<{ type: 'add' } | { type: 'edit'; ids: string[] } | { type: 'sell'; key: string }>('rsu.form');
   // undo: deleting a sale gives its shares back instead of removing them
   const [deleting, setDeleting] = useState<{ ids: string[]; undo?: boolean } | null>(null);
 
@@ -274,6 +275,9 @@ export function RsuScreen() {
   const pools = groupBy(open.filter(r => isVested(r, today())), r => `${r.market}|${r.symbol}`);
   const coming = open.filter(r => !isVested(r, today()));
   const history = rsuHistory(rsus, today());
+  // the rows of a restored form. An edit of several rows (parts of one vest) shows their sum
+  const editing = form?.type === 'edit' ? rsus.filter(r => form.ids.includes(r.id) && !r.sold) : [];
+  const selling = form?.type === 'sell' ? pools.find(([key]) => key === form.key)?.[1] : undefined;
   return (
     <>
       <div className="fade-in px-4 pt-6">
@@ -292,9 +296,9 @@ export function RsuScreen() {
         </div>
         <div className="mt-5 flex flex-col gap-2">
           {rsus.length === 0 && <EmptyState Icon={Gift} title={t('rsu.empty')} hint={t('rsu.emptyHint')} />}
-          {pools.map(([key, pool]) => <PoolCard key={key} rsus={pool} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => setForm({ type: 'sell', pool })} />)}
-          {coming.map(r => <UnvestedCard key={r.id} rsu={r} prices={prices[r.id]} onEdit={() => setForm({ type: 'edit', rsu: r, ids: [r.id] })} onDelete={() => setDeleting({ ids: [r.id] })} />)}
-          {history.length > 0 && <History rows={history} prices={prices} onEdit={(rsu, ids) => setForm({ type: 'edit', rsu, ids })} onDelete={ids => setDeleting({ ids })} onUndo={ids => setDeleting({ ids, undo: true })} />}
+          {pools.map(([key, pool]) => <PoolCard key={key} rsus={pool} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => setForm({ type: 'sell', key })} />)}
+          {coming.map(r => <UnvestedCard key={r.id} rsu={r} prices={prices[r.id]} onEdit={() => setForm({ type: 'edit', ids: [r.id] })} onDelete={() => setDeleting({ ids: [r.id] })} />)}
+          {history.length > 0 && <History rows={history} prices={prices} onEdit={ids => setForm({ type: 'edit', ids })} onDelete={ids => setDeleting({ ids })} onUndo={ids => setDeleting({ ids, undo: true })} />}
         </div>
       </div>
       {deleting && (
@@ -308,10 +312,10 @@ export function RsuScreen() {
         />
       )}
       {form?.type === 'add' && <RsuForm onClose={() => setForm(null)} onSave={r => update(list => [...list, r])} />}
-      {form?.type === 'edit' && <RsuForm rsu={form.rsu} onClose={() => setForm(null)} onSave={r => update(list => list.flatMap(x => (x.id === r.id ? [r] : form.ids.includes(x.id) ? [] : [x])))} />}
-      {form?.type === 'sell' && (() => {
-        const [first] = form.pool;
-        const ownedAt = (date: string) => form.pool.reduce((n, r) => (r.date <= date ? n + r.shares : n), 0);
+      {form?.type === 'edit' && editing.length > 0 && <RsuForm rsu={{ ...editing[0], shares: editing.reduce((n, r) => n + r.shares, 0) }} onClose={() => setForm(null)} onSave={r => update(list => list.flatMap(x => (x.id === r.id ? [r] : form.ids.includes(x.id) ? [] : [x])))} />}
+      {selling && (() => {
+        const [first] = selling;
+        const ownedAt = (date: string) => selling.reduce((n, r) => (r.date <= date ? n + r.shares : n), 0);
         const total = ownedAt(today());
         return (
           <SellForm
