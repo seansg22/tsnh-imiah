@@ -88,7 +88,9 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - Every buy and sell picks a bank account (VN for HOSE, Singapore for US stocks, where the SGD amount is typed). The money is not written into the account: it is read from the lots (`tradesOf`).
 - The sell form never pre-picks an account, and offers Other (money kept outside the app, no `accountId`; same for RSU).
 - One card per code still held. Value, profit and the buy list count only shares still held (`historyOf`); the chart also marks sales.
-- Daily prices are mocked in `getPrices` until the real API is given.
+- Daily prices come from iTick (`getPrices`, `api-free.itick.org`, key `VITE_ITICK_API_KEY`); without a key they are mocked.
+- The free plan allows 5 calls a minute, so each stock is cached for 24 hours in `localStorage` (`view:price:*`, not synced, kept when the stock is removed). Calls line up (the 6th waits 70 seconds, a 429 is retried); a failed refresh keeps the old prices.
+- `prefetchPrices` (in `App.tsx`) fetches every held stock when the app opens, on any page. A page still waiting shows `Loading` (`src/components/shared/Loading.tsx`).
 
 ### RSU (`mom-rsu`, logic in `financeStock.ts`)
 

@@ -24,19 +24,100 @@ export function loadLots(): Lot[] {
   }
 }
 
-// MOCK: swap the body for the real API call. Stable: a symbol has the same price on a day on every load.
-export async function getPrices(market: Market, symbol: string, from: string, to: string): Promise<Price[]> {
+const DAY = 'yyyy-MM-dd';
+// exchange time: a daily bar's timestamp is near the local midnight or open
+const ZONE = { hose: 'Asia/Ho_Chi_Minh', nasdaq: 'America/New_York', nyse: 'America/New_York' };
+// view: keys are left out of cloud sync
+const CACHE = 'view:price:';
+
+// the free plan allows 5 calls a minute: calls line up, the 6th waits for a free slot
+const WAIT = 70_000; // a minute, plus a margin for the server's own clock
+const sent: number[] = [];
+let line = Promise.resolve();
+const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
+function slot() {
+  return (line = line.then(async () => {
+    if (sent.length >= 5) await wait(sent[sent.length - 5] + WAIT - Date.now());
+    sent.push(Date.now());
+  }));
+}
+
+async function fetchBars(market: Market, symbol: string, key: string): Promise<Price[]> {
+  // ponytail: 1000 daily bars (about 4 years), an older date gets the oldest one. Page with `et` if that shows
+  const url = `https://api-free.itick.org/stock/kline?region=${market === 'hose' ? 'VN' : 'US'}&code=${encodeURIComponent(symbol)}&kType=8&limit=1000`;
+  const get = async () => {
+    await slot();
+    return fetch(url, { headers: { accept: 'application/json', token: key } });
+  };
+  let res = await get();
+  // calls made before a page reload still count on the server
+  for (let retry = 0; res.status === 429 && retry < 3; retry++) {
+    await wait(WAIT);
+    res = await get();
+  }
+  const data: { t: number; c: number }[] | undefined = res.ok ? (await res.json()).data : undefined;
+  if (!data?.length) throw new Error(`no price for ${symbol} (${res.status})`);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE[market] }); // en-CA writes yyyy-MM-dd
+  return data.map(bar => ({ date: day.format(bar.t), price: bar.c })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const loading = new Map<string, Promise<Price[]>>();
+
+// every daily close of one stock, kept in localStorage for 24 hours (removing the stock keeps it).
+// A failed refresh gives the old prices; with none saved it throws.
+function loadBars(market: Market, symbol: string, key: string): Promise<Price[]> {
+  const id = `${CACHE}${market}:${symbol}`;
+  let saved: { at: number; bars: Price[] } | undefined;
+  try { saved = JSON.parse(localStorage.getItem(id) ?? 'null') ?? undefined; } catch { /* bad or blocked: fetch */ }
+  if (saved && Date.now() - saved.at < 86_400_000) return Promise.resolve(saved.bars);
+  let got = loading.get(id);
+  if (!got) {
+    got = fetchBars(market, symbol, key).then(bars => {
+      try { localStorage.setItem(id, JSON.stringify({ at: Date.now(), bars })); } catch { /* full: fetched again next load */ }
+      loading.delete(id);
+      return bars;
+    }, error => {
+      setTimeout(() => loading.delete(id), 60_000); // do not spend the quota retrying at once
+      if (saved) return saved.bars;
+      throw error;
+    });
+    loading.set(id, got);
+  }
+  return got;
+}
+
+// without a key (tests, local dev). Stable: a symbol has the same price on a day on every load.
+function mockBars(market: Market, symbol: string, days: Date[]): Price[] {
   const seed = [...symbol].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
   const base = market === 'hose' ? 10_000 + seed * 90 : 10 + seed * 0.3;
   const round = (n: number) => (market === 'hose' ? Math.round(n / 100) * 100 : Math.round(n * 100) / 100);
-  const end = parseISO(to);
-  const days = differenceInCalendarDays(end, parseISO(from));
-  return Array.from({ length: days + 1 }, (_, i) => {
-    const date = subDays(end, days - i);
+  return days.map(date => {
     const n = differenceInCalendarDays(date, new Date(2000, 0, 1));
     const wave = 0.18 * Math.sin(n / 47 + seed) + 0.07 * Math.sin(n / 11 + seed * 2) + 0.03 * Math.sin(n / 2.3 + seed);
-    return { date: format(date, 'yyyy-MM-dd'), price: round(base * (1 + wave)) };
+    return { date: format(date, DAY), price: round(base * (1 + wave)) };
   });
+}
+
+// one price for every day from `from` to `to`: a day without trading has the close before it
+export async function getPrices(market: Market, symbol: string, from: string, to: string): Promise<Price[]> {
+  const end = parseISO(to);
+  const count = differenceInCalendarDays(end, parseISO(from)) + 1;
+  const days = Array.from({ length: count }, (_, i) => subDays(end, count - 1 - i));
+  const key = import.meta.env.VITE_ITICK_API_KEY as string | undefined;
+  if (!key) return mockBars(market, symbol, days);
+  const bars = await loadBars(market, symbol, key);
+  return days.map(d => {
+    const date = format(d, DAY);
+    return { date, price: priceOn(bars, date) };
+  });
+}
+
+// called when the app opens, so the prices are there (or on the way) before a Finance page is entered
+export function prefetchPrices() {
+  const today = format(new Date(), DAY);
+  const codes = new Map([...loadLots(), ...loadRsus()].map(x => [`${x.market}:${x.symbol}`, x]));
+  // a failure is shown by the page that needs the price
+  codes.forEach(x => getPrices(x.market, x.symbol, today, today).catch(() => {}));
 }
 
 // the price of that day, or of the last day before it (no trading on weekends)

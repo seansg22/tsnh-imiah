@@ -29,6 +29,8 @@ import { milestones } from './data/weeklyDevelopment';
 import { isOverdue } from './lib/milestones';
 import { useBabyAge } from './hooks/useBabyAge';
 import { useCloudSync } from './hooks/useCloudSync';
+import { APPLIED_EVENT } from './lib/cloudSync';
+import { prefetchPrices } from './lib/financeStock';
 import { DEFAULT_EDD } from './constants/babyDefaults';
 
 function AppContent() {
@@ -44,6 +46,17 @@ function AppContent() {
       dispatch({ type: 'SET_PAGE', payload: 'onboarding' });
     }
   }, [dispatch, state.babyProfile, state.currentPage]);
+
+  // on open, after a cloud sync, and on coming back (maybe a new day); cached ones cost no call
+  useEffect(() => {
+    prefetchPrices();
+    window.addEventListener(APPLIED_EVENT, prefetchPrices);
+    document.addEventListener('visibilitychange', prefetchPrices);
+    return () => {
+      window.removeEventListener(APPLIED_EVENT, prefetchPrices);
+      document.removeEventListener('visibilitychange', prefetchPrices);
+    };
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);

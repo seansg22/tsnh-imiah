@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, rsuHistory, grantBatches, undoVest } from './financeStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
@@ -74,6 +74,7 @@ describe('financeStock', () => {
   });
 
   it('mocks one price per day, the same whatever the range', async () => {
+    vi.stubEnv('VITE_ITICK_API_KEY', '');
     const long = await getPrices('hose', 'FPT', '2026-01-01', '2026-01-10');
     const short = await getPrices('hose', 'FPT', '2026-01-09', '2026-01-10');
     expect(long).toHaveLength(10);
@@ -113,5 +114,52 @@ describe('undoVest', () => {
     const sold = { ...batches[1], price: 90, sold: { date: '2026-10-01', price: 100 } };
     const old = { id: 'o', market: 'nyse' as const, symbol: 'SE', shares: 5, date: '2026-01-01', price: 80 };
     expect(undoVest([vested, sold, old], [vested.id, sold.id, old.id])).toEqual([batches[0], sold, old]);
+  });
+});
+
+describe('getPrices with a key', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  it('asks once in 24 hours, fills the days without trading and keeps the old prices when a refresh fails', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-30T12:00:00Z') });
+    vi.stubEnv('VITE_ITICK_API_KEY', 'k');
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    // midnight in Vietnam, Dec 25 and Dec 29
+    const data = [{ t: Date.parse('2026-12-24T17:00:00Z'), c: 100 }, { t: Date.parse('2026-12-28T17:00:00Z'), c: 120 }];
+    const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data }) });
+    vi.stubGlobal('fetch', fetch);
+
+    expect(await getPrices('hose', 'HPG', '2026-12-24', '2026-12-30')).toEqual(
+      [100, 100, 100, 100, 100, 120, 120].map((price, i) => ({ date: `2026-12-${24 + i}`, price })));
+    await getPrices('hose', 'HPG', '2026-12-29', '2026-12-30');
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    fetch.mockResolvedValue({ ok: false, status: 500 });
+    expect(await getPrices('hose', 'HPG', '2026-12-31', '2026-12-31')).toEqual([{ date: '2026-12-31', price: 120 }]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(getPrices('hose', 'VNM', '2026-12-31', '2026-12-31')).rejects.toThrow('no price');
+  });
+
+  it('queues the 6th stock and asks again after a 429', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-05T12:00:00Z') });
+    vi.stubEnv('VITE_ITICK_API_KEY', 'k');
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+    const ok = { ok: true, status: 200, json: async () => ({ data: [{ t: Date.parse('2027-01-04T17:00:00Z'), c: 1 }] }) };
+    const fetch = vi.fn().mockResolvedValue(ok);
+    vi.stubGlobal('fetch', fetch);
+    vi.resetModules(); // a fresh line: the test above used some slots
+    const fresh = await import('./financeStock');
+
+    const all = Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map(s => fresh.getPrices('hose', s, '2027-01-05', '2027-01-05')));
+    await vi.advanceTimersByTimeAsync(69_000);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    fetch.mockResolvedValueOnce({ ok: false, status: 429 });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    await vi.advanceTimersByTimeAsync(71_000);
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(await all).toHaveLength(6);
   });
 });

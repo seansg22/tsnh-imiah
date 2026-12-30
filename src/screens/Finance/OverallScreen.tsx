@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO, subDays, subMonths } from 'date-fns';
-import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { Loading } from '../../components/shared/Loading';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { BANKS } from '../../data/banks';
@@ -267,6 +268,7 @@ const TITLES = { assets: 'nav.financeAssets', income: 'nav.financeIncome', event
 export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   const { t, lang } = useLang();
   const [data, setData] = useState<Awaited<ReturnType<typeof withPrices>>>();
+  const [failed, setFailed] = useState(false);
   const [rates, setRates] = useState(loadRates);
   const [picked, setPicked] = useState<Shown>(() => {
     const saved = localStorage.getItem(CURRENCY_KEY);
@@ -279,7 +281,8 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   useEffect(() => {
     const reload = () => {
       setRates(loadRates());
-      withPrices(load()).then(setData);
+      // no total at all beats a wrong one with a stock missing
+      withPrices(load()).then(d => { setData(d); setFailed(false); }, () => setFailed(true));
     };
     reload();
     window.addEventListener(APPLIED_EVENT, reload);
@@ -336,6 +339,9 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
         </div>
         {/* events show each amount in its own currency */}
         {view !== 'events' && <Chips title={t('overall.total')} hideTitle cols="grid-cols-4" value={picked} onChange={pickCurrency} options={[['original', t('overall.original')] as [Shown, string], ...CURRENCIES]} />}
+
+        {!failed && !data && <Loading title={t('stock.loading')} />}
+        {failed && !data && <EmptyState Icon={WifiOff} title={t('stock.noPrices')} />}
 
         {o && view === 'assets' && (
           <>

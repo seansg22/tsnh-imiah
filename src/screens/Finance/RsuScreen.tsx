@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { Loading } from '../../components/shared/Loading';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
@@ -366,6 +367,7 @@ export function RsuScreen() {
   const [rsus, setRsus] = useState(loadRsus);
   const [prices, setPrices] = useState<Record<string, Price[]>>({});
   const [form, setForm] = useSavedForm<{ type: 'add' } | { type: 'grant'; grantId: string } | { type: 'vest'; id: string } | { type: 'sell'; key: string }>('rsu.form');
+  const [failed, setFailed] = useState(false);
   const [unvesting, setUnvesting] = useState<string[] | null>(null);
   // undo: deleting a sale gives its shares back instead of removing them, and asks on its own full page
   const [deleting, setDeleting] = useState<{ ids: string[]; undo?: boolean } | null>(null);
@@ -382,7 +384,7 @@ export function RsuScreen() {
       const end = r.sold?.date ?? today();
       const monthAgo = format(subDays(parseISO(end), 30), 'yyyy-MM-dd');
       return [r.id, await getPrices(r.market, r.symbol, r.date < monthAgo ? r.date : monthAgo, end)] as const;
-    })).then(list => setPrices(Object.fromEntries(list)));
+    })).then(list => { setPrices(Object.fromEntries(list)); setFailed(false); }, () => setFailed(true));
   }, [rsus]);
 
   // change the freshly loaded list, so a synced change is never overwritten by stale state
@@ -418,6 +420,8 @@ export function RsuScreen() {
           )}
         </div>
         <div className="mt-5 flex flex-col gap-2">
+          {failed && <p role="alert" className="text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
+          {!failed && rsus.length > 0 && Object.keys(prices).length === 0 && <Loading title={t('stock.loading')} />}
           {rsus.length === 0 && <EmptyState Icon={Gift} title={t('rsu.empty')} hint={t('rsu.emptyHint')} />}
           {pools.length === 0 && rsus.length > 0 && <PoolCard of={rsus[0]} rsus={[]} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => {}} />}
           {pools.map(([key, pool]) => <PoolCard key={key} of={pool[0]} rsus={pool} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => setForm({ type: 'sell', key })} />)}

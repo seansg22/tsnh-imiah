@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { Loading } from '../../components/shared/Loading';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { AccountSelect } from './AccountSelect';
 import { useAccount } from './useAccount';
@@ -266,6 +267,7 @@ function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot)
   const { t, lang } = useLang();
   const [prices, setPrices] = useState<Price[]>();
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { market, symbol } = lots[0];
   const first = lots.map(l => l.date).sort()[0];
   const end = today();
@@ -274,7 +276,7 @@ function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot)
   useEffect(() => {
     // at least a month of line, even for a stock bought today
     const monthAgo = format(subDays(parseISO(end), 30), 'yyyy-MM-dd');
-    getPrices(market, symbol, first < monthAgo ? first : monthAgo, end).then(setPrices);
+    getPrices(market, symbol, first < monthAgo ? first : monthAgo, end).then(setPrices, () => setFailed(true));
   }, [market, symbol, first, end]);
 
   const h = prices && historyOf(lots, prices);
@@ -296,6 +298,7 @@ function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot)
       {/* tap for the numbers, the buys and their actions */}
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="block w-full text-left">
       <p className="truncate text-sm font-extrabold text-app-text">{symbol}</p>
+      {failed && !prices && <p role="alert" className="mt-1 text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
       {prices && h && (
         <>
           <p className="mt-2 text-[11px] text-textMuted">{t('stock.value')}</p>
@@ -352,18 +355,20 @@ function Summary({ lots }: { lots: Lot[] }) {
   const { t } = useLang();
   const [data, setData] = useState<{ lots: Lot[]; series: Record<string, Price[]> }>();
   const key = lots.map(l => `${l.id}:${l.amount}:${l.price}:${l.sold?.date}`).join();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const back = (date: string) => format(subDays(parseISO(date), 10), 'yyyy-MM-dd'); // no price on a weekend
     const first = back(lots.map(l => l.date).sort()[0]);
     const codes = new Map(lots.map(l => [priceKey(l), l]));
     Promise.all([...codes].map(async ([code, l]) => [code, await getPrices(l.market, l.symbol, first, today())] as const))
-      .then(list => setData({ lots, series: Object.fromEntries(list) }));
+      .then(list => setData({ lots, series: Object.fromEntries(list) }))
+      .catch(() => setFailed(true)); // no total: the card of that stock says why
     // `key` is what matters: `lots` is a new array after every sync
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (!data) return null;
+  if (!data) return failed ? null : <Loading title={t('stock.loading')} />;
   const rates = loadRates();
   const { points, value, cost } = stocksInVnd(data.lots, data.series, rates);
   const profit = value - cost;

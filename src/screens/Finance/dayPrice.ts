@@ -10,7 +10,8 @@ export function useDayPrice(market: Market | undefined, symbol: string | undefin
     if (!market || !symbol) return;
     // a few days back: there is no price on a weekend
     getPrices(market, symbol, format(subDays(parseISO(date), 10), 'yyyy-MM-dd'), date)
-      .then(prices => setGot({ key, price: priceOn(prices, date) }));
+      .then(prices => setGot({ key, price: priceOn(prices, date) }))
+      .catch(() => {}); // the box stays empty, the user types the price
   }, [market, symbol, date, key]);
   return got?.key === key ? got.price : undefined;
 }
