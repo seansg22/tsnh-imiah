@@ -13,7 +13,7 @@ import type { Dish } from '../lib/gymFood';
 // Small dishes (under MIN_LUNCH_KCAL in lib/gymFood) stay here but are never rolled for lunch,
 // because lunch has to last from 12pm to 7pm.
 // row: [dish, place, kcal, sgd (leave out when no price was found, or undefined before a detail), detail]
-const rows: [string, string, number, number?, string?][] = [
+const rows: [string, string | undefined, number, number?, string?][] = [
   // Idaten Udon, Geneo (its menu board, from the user's photo, dine-in prices, regular M portion). Left out:
   // the meat-free bowls (kitsune, kake, zaru, ontama, classic curry, mapo tofu), curry (rich fond de veau),
   // maze udon (oily), katsu and mentai (fried, mayo), and anything S$12 or more (pork kimchi udon S$12.90,
@@ -35,26 +35,20 @@ const rows: [string, string, number, number?, string?][] = [
   ['Malatang: collagen chicken soup', 'Yang Guo Fu', 810, 10.9, 'sliced beef, glass noodles, potato slices, king oyster, greens'],
   ['Malatang: tom yum soup', 'Yang Guo Fu', 720, 10.9, 'sliced beef, tofu, sweet potato noodles, king oyster, greens'],
   ['Malatang: tomato soup, double beef', 'Yang Guo Fu', 770, 11.5, 'double sliced beef, mushrooms, potato slices, broccoli'],
-  // Korean: Ha-Jun at Geneo (its menu board, from the user's photo, prices are dine-in), Sunny Korean at
-  // One@Kent Ridge. Left out of the Ha-Jun board: the 2-person steamboat (S$29.90), kimchi soup and kimchi
-  // fried rice (no clear meat), instant kimchi ramen, fried sides and desserts (gyoza, pancake, spring roll,
-  // sesame ball, rice cake), and the fried bentos (karaage, fried ebi). kcal: HPB saba fish rice set (991), bibimbap, salmon don, unagi don,
-  // chicken bulgogi with rice, beef rice bowl, ginseng chicken soup; the rest are built from HPB parts.
-  ['Hot plate saba fish', 'Ha-Jun Korean', 990, 7.5, 'grilled saba, rice, vegetables'],
-  ['Hot plate chicken', 'Ha-Jun Korean', 650, 7.5, 'chicken, onion, rice'],
-  ['Hot plate beef', 'Ha-Jun Korean', 660, 8.5, 'beef, onion, rice'],
-  ['Hot plate saba fish and chicken', 'Ha-Jun Korean', 990, 8.5, 'saba, chicken, rice'],
-  ['Dolsot bibimbap', 'Ha-Jun Korean', 630, 7.5, 'beef, egg, vegetables, rice in a hot stone bowl'],
-  ['Bibimbap', 'Ha-Jun Korean', 630, 6.5, 'beef, egg, vegetables, rice'],
-  ['Ginseng chicken soup with rice', 'Ha-Jun Korean', 700, 9, 'whole small chicken, ginseng, rice'],
-  ['Soybean paste soup with rice', 'Ha-Jun Korean', 450, 7.5, 'clams, tofu, rice'],
-  ['Salmon don', 'Ha-Jun Korean', 610, 8.5, 'grilled salmon, rice'],
-  ['Unagi don', 'Ha-Jun Korean', 630, 9.9, 'grilled eel, rice'],
-  ['Salmon and teriyaki chicken bento', 'Ha-Jun Korean', 720, 7.5, 'salmon, teriyaki chicken, rice, miso soup'],
-  ['Salmon and beef bento', 'Ha-Jun Korean', 730, 8.5, 'salmon, beef, rice, miso soup'],
-  ['Salmon and chicken bento', 'Ha-Jun Korean', 700, 8.5, 'salmon, chicken, rice, miso soup'],
-  ['Beef bibimbap', 'Sunny Korean Cuisine', 630, 7],
-  ['Beef bulgogi porridge', 'Sunny Korean Cuisine', 370, 5.5],
+  // Korean, any store. kcal: HPB bibimbap, salmon don, unagi don, chicken bulgogi with rice, beef rice bowl,
+  // ginseng chicken soup; the rest are built from HPB parts.
+  ['Hot plate chicken', undefined, 650, 7.5, 'chicken, onion, rice'],
+  ['Hot plate beef', undefined, 660, 8.5, 'beef, onion, rice'],
+  ['Dolsot bibimbap', undefined, 630, 7.5, 'beef, egg, vegetables, rice in a hot stone bowl'],
+  ['Ginseng chicken soup with rice', undefined, 700, 9, 'whole small chicken, ginseng, rice'],
+  ['Soybean paste soup with rice', undefined, 450, 7.5, 'clams, tofu, rice'],
+  ['Salmon don', undefined, 610, 8.5, 'grilled salmon, rice'],
+  ['Unagi don', undefined, 630, 9.9, 'grilled eel, rice'],
+  ['Salmon and teriyaki chicken bento', undefined, 720, 7.5, 'salmon, teriyaki chicken, rice, miso soup'],
+  ['Salmon and beef bento', undefined, 730, 8.5, 'salmon, beef, rice, miso soup'],
+  ['Salmon and chicken bento', undefined, 700, 8.5, 'salmon, chicken, rice, miso soup'],
+  ['Beef bibimbap', undefined, 630, 7],
+  ['Beef bulgogi porridge', undefined, 370, 5.5],
   // Stuff'd, One@Kent Ridge (calories from its nutrition table, price only known for the daily bowl)
   ['Chicken kebab', "Stuff'd", 535],
   ['Chicken burrito', "Stuff'd", 725],
@@ -113,7 +107,6 @@ const rows: [string, string, number, number?, string?][] = [
   ['Toman fish soup (small) with rice', 'Hugabo', 410, undefined, 'fish soup, rice'],
   // Kaffe & Toast, One@Kent Ridge (menu from its site, prices only for the beef boat noodles)
   ['Mee rebus with grilled chicken', 'Kaffe & Toast', 850, undefined, 'grilled chicken, noodles in gravy'],
-  ['Thai grilled chicken with rice', 'Kaffe & Toast', 610],
   ['Beef brisket and tendon with rice', 'Kaffe & Toast', 650],
   ['Beef deluxe with rice', 'Kaffe & Toast', 700],
   ['Beef boat noodle', 'Kaffe & Toast', 500, 8.8],
@@ -127,10 +120,6 @@ const rows: [string, string, number, number?, string?][] = [
   ['Nasi lemak with chicken wing', 'Crave Nasi Lemak', 815, 8.7, 'fried wing, coconut rice, egg, sambal'],
   ['Nasi lemak with selar fish', 'Crave Nasi Lemak', 850, 8.7, 'fried selar fish, coconut rice, egg, sambal'],
   ['Nasi lemak with chicken cutlet', 'Crave Nasi Lemak', 905, 8.7, 'fried cutlet (original or spicy), coconut rice, egg'],
-  ['Nasi lemak with ayam berempah chicken leg', 'Crave Nasi Lemak', 1000, 11.5, 'spiced fried chicken leg, coconut rice, egg'],
-  ['Nasi lemak with curry chicken', 'Crave Nasi Lemak', 990, 10, 'curry chicken whole leg, coconut rice, egg'],
-  ['Nasi lemak royale', 'Crave Nasi Lemak', 990, 10.9, 'chicken wing, fish fillet, bergedil, rice, egg'],
-  ['Nasi lemak jewel', 'Crave Nasi Lemak', 1080, 10.9, 'chicken cutlet, fish fillet, bergedil, rice, egg'],
   // Subway, 6-inch, price from menussingapore.com. Calories: chicken teriyaki 370, B.M.T. 410 and beef
   // brisket 500 are from Subway's Singapore figures, the rest are my estimates. HPB has no Subway. Only the 500 kcal ones can
   // be rolled for lunch, a 6-inch sub is small. Which outlet is not chosen yet.
@@ -144,48 +133,56 @@ const rows: [string, string, number, number?, string?][] = [
   ['Subway spicy Italian (6 inch)', 'Subway', 480, 9.9, 'pepperoni, salami, salad'],
   ['Subway chicken bacon ranch (6 inch)', 'Subway', 530, 10.1, 'chicken, bacon, salad'],
   ['Subway smoky BBQ beef brisket (6 inch)', 'Subway', 500, 11.9, 'beef brisket, salad'],
+  // general western food, any store. kcal: HPB's dish of the same name.
+  ['Fish and chips', undefined, 900],
+  ['Chicken cutlet with fries', undefined, 920],
+  ['Grilled fish with potato and veg', undefined, 840],
+  ['Black pepper steak', undefined, 850],
+  ['Beef burger', undefined, 660],
+  ['Cheeseburger', undefined, 540, undefined, 'beef patty, cheese'],
+  ['Chicken burger', undefined, 560],
+  ['Chicken burger with fries', undefined, 940],
+  ['Grilled chicken wrap', undefined, 600],
+  ['Grilled chicken salad', undefined, 610],
+  ['Chicken chop spaghetti', undefined, 800],
+  ['Beef bolognese', undefined, 590],
+  ['Grilled fish pasta', undefined, 710],
+  ['Pork chop spaghetti', undefined, 460],
+  ['Lasagna', undefined, 460, undefined, 'meat sauce, cheese'],
+  // general Korean stall food, any store. kcal: HPB's dish of the same name (beef bulgogi 1060 and saba set 991 are 950 or more, left out).
+  ['Korean chicken bulgogi rice', undefined, 650],
+  ['Korean pork bulgogi rice', undefined, 660],
+  ['Korean chicken bibimbap', undefined, 630],
+  ['Korean jajangmyeon', undefined, 490, undefined, 'diced pork, black bean sauce'],
   // Best Bites, Cintech I. kcal: HPB nasi padang beef set, chicken rice, economic rice (1 veg 1 meat), ban mian
   // soup, yong tau foo soup with noodles. The mutton set is built from HPB parts.
   ['Indian mutton lunch set', 'Best Bites', 900, 8, 'mutton curry, naan, rice, vegetables'],
-  ['Nasi padang with beef rendang', 'Best Bites', 1030],
-  ['Chicken rice', 'Best Bites', 640],
-  ['Economy rice: steamed chicken + veg', 'Best Bites', 680],
+  // general dishes, any store (so no place)
+  ['Steamed chicken rice', undefined, 640],
+  ['Grilled chicken rice', undefined, 610],
+  // HPB roasted pork rice 733 and char siew rice 600. Two meats (never more): the average of the two plates, an estimate.
+  ['Roasted pork rice', undefined, 730],
+  ['Char siew rice', undefined, 600, undefined, 'BBQ pork'],
+  ['Roasted pork + char siew rice', undefined, 670],
+  ['Roasted pork + steamed chicken rice', undefined, 690],
+  ['Roasted pork + grilled chicken rice', undefined, 670],
+  ['Char siew + steamed chicken rice', undefined, 620],
+  ['Char siew + grilled chicken rice', undefined, 610],
+  ['Steamed + grilled chicken rice', undefined, 630],
+  ['Economy rice: 1 meat + 1 veg', undefined, 680],
+  ['Economy rice: 1 meat + 2 veg', undefined, 850],
   ['Cai fan with meat and veg', 'Best Bites', 680],
   ['Ban mian with minced pork', 'Best Bites', 600],
   ['Yong tau foo soup, fish paste', 'Best Bites', 835],
-  // Makan Street, Geneo: a food court, the stalls and prices are from Little Day Out's write-up (Oct 2025)
-  // and its menu board. Left out: fried mini wok dishes (fried beef hor fun, fried rice), ayam penyet,
-  // curry noodles, drinks and desserts, to keep it healthy, and the teppan stall (may have closed).
-  ['Economy rice: chicken + veg', 'Makan Street', 680, undefined, 'mixed rice stall, brown rice option'],
-  ['Salted duck rice', 'Makan Street', 680],
-  ['Fish soup', 'Makan Street', 150, 8],
-  ['Sliced fish rice noodles', 'Makan Street', 450, 8.3, 'Cu Liang Yu Fen: sliced fish, rice noodle soup'],
-  ['Golden soup sliced fish rice noodles', 'Makan Street', 470, 8.3, 'Cu Liang Yu Fen: sliced fish, golden broth'],
-  ['Tomato beef rice noodles', 'Makan Street', 580, 8.8, 'Cu Liang Yu Fen: beef slices, tomato broth, rice noodles'],
-  ['Sauerkraut sliced fish with rice', 'Makan Street', 420, 10.3, 'Cu Liang Yu Fen: sliced fish, sauerkraut soup, rice'],
-  ['Sliced fish soup with rice', 'Makan Street', 410, undefined, "Chai's sliced fish soup stall"],
-  ['Hotplate saba fish set', 'Makan Street', 990, 6.8, 'Japanese and Korean stall: saba fish, rice'],
-  ['Teriyaki chicken and yakitori bento', 'Makan Street', 700, 7.3, 'Japanese and Korean stall: chicken, rice'],
-  ['Teriyaki chicken and salmon bento', 'Makan Street', 720, 7.3, 'Japanese and Korean stall: chicken, salmon, rice'],
-  ['Mie ayam', 'Makan Street', 440, 8, 'Sindo: chicken noodles'],
-  ['Bakso', 'Makan Street', 390, 8, 'Sindo: beef meatball noodle soup'],
-  ['Pork slices with Sichuan pickles and rice', 'Makan Street', 770, 7.8, 'Yi Pin Tang: boiled pork slices, pickled vegetables, rice'],
-  ['Beef slices with Sichuan pickles and rice', 'Makan Street', 720, 8.8, 'Yi Pin Tang: boiled beef slices, pickled vegetables, rice'],
-  // Hawkerlab, Geneo
-  ['Beef dry bee hoon', 'Hawkerlab', 460],
-  ['Chicken chop', 'Hawkerlab', 930, 5.5, 'western food stall'],
   // Hawkerlab, Pho Lotus stall (menu and prices from its listing: mains S$7.50 to S$9.50, add-on chicken S$2)
   ['Pho: sliced beef', 'Hawkerlab (Pho Lotus)', 770, 8.5, 'beef pho, rice noodles'],
   ['Pho: beef and brisket', 'Hawkerlab (Pho Lotus)', 880, 9.5, 'beef, brisket, beef balls, rice noodles'],
-  ['Pho: chicken + extra chicken', 'Hawkerlab (Pho Lotus)', 960, 9.5, 'chicken pho with S$2 extra chicken'],
   ['Pho: chicken', 'Hawkerlab (Pho Lotus)', 830, 7.5, 'chicken pho, rice noodles'],
   ['Grilled pork rice (Cơm thịt nướng)', 'Hawkerlab (Pho Lotus)', 680, 7.5],
   ['Grilled pork vermicelli (Bún thịt nướng)', 'Hawkerlab (Pho Lotus)', 540, 7.5, 'grilled pork, rice vermicelli, herbs'],
   ['Beef dry vermicelli (Bún bò xào)', 'Hawkerlab (Pho Lotus)', 550, 8.5],
   ['Grilled chicken baguette (Bánh mì gà nướng)', 'Hawkerlab (Pho Lotus)', 390, 7.5],
   ['Chicken porridge (Cháo gà)', 'Hawkerlab (Pho Lotus)', 310, 7.5],
-  ['Chicken salad (Gỏi gà xé)', 'Hawkerlab (Pho Lotus)', 250, 7.5],
-  ['Smoked duck salad (Gỏi vịt xông khói)', 'Hawkerlab (Pho Lotus)', 300, 7.5],
 ];
 
 export const MAX_SGD = 12;

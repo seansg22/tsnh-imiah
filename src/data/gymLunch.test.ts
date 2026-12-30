@@ -5,19 +5,18 @@ import { LUNCH, MAX_SGD } from './gymLunch';
 const MEAT = /chicken|beef|pork|duck|mutton|fish|salmon|prawn|tuna|saba|ham|salami|pepperoni|bacon|brisket|meat|seafood|sausage|turkey|eel|clam|steak/i;
 
 describe('lunch list', () => {
-  it('has real entries: a name, a place and calories on every one', () => {
+  it('has real entries: a name and calories on every one (general dishes have no place)', () => {
     expect(LUNCH.length).toBeGreaterThan(60);
     for (const d of LUNCH) {
       expect(d.en.trim()).not.toBe('');
-      expect(d.place?.trim()).toBeTruthy();
       expect(d.kcal).toBeGreaterThan(0);
     }
   });
 
-  it('names are unique (they are React keys), with one plain chicken rice', () => {
+  it('names are unique (they are React keys), with steamed and grilled chicken rice', () => {
     const names = LUNCH.map(d => d.en);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toContain('Chicken rice');
+    expect(names).toEqual(expect.arrayContaining(['Steamed chicken rice', 'Grilled chicken rice']));
   });
 
   it('every dish has meat or fish (nothing meat-free)', () => {
@@ -59,7 +58,7 @@ describe('lunch list', () => {
     expect(count('Pasta Express')).toBeGreaterThanOrEqual(3);
     expect(count('WOK HEY')).toBeGreaterThanOrEqual(8);
     expect(count('Subway')).toBeGreaterThanOrEqual(8);
-    expect(count('Hawkerlab (Pho Lotus)')).toBeGreaterThanOrEqual(10);
+    expect(count('Hawkerlab (Pho Lotus)')).toBeGreaterThanOrEqual(8);
   });
 
   it('enough dishes are big enough for lunch (the roll skips the small ones)', () => {
@@ -72,18 +71,9 @@ describe('lunch list', () => {
     }
   });
 
-  it('Makan Street has its stalls: fish noodles, bento, Sindo, mala hotpot and mixed rice', () => {
-    const makan = LUNCH.filter(d => d.place === 'Makan Street');
-    expect(makan.length).toBeGreaterThanOrEqual(14);
-    const details = makan.map(d => d.detail ?? '').join(' ');
-    for (const stall of ['Cu Liang Yu Fen', 'Japanese and Korean', 'Sindo', 'Yi Pin Tang', 'Chai', 'mixed rice']) {
-      expect(details).toContain(stall);
-    }
-  });
-
-  it('Crave has its 8 one-person nasi lemak plates, no buckets or sides', () => {
+  it('Crave has its 4 one-person nasi lemak plates, no buckets or sides', () => {
     const crave = LUNCH.filter(d => d.place === 'Crave Nasi Lemak');
-    expect(crave.length).toBe(8);
+    expect(crave.length).toBe(4);
     expect(crave.every(d => d.en.startsWith('Nasi lemak'))).toBe(true);
   });
 
@@ -93,17 +83,6 @@ describe('lunch list', () => {
 
   it('no dish has prawn or shrimp as its only protein', () => {
     expect(LUNCH.filter(d => /prawn|shrimp/i.test(`${d.en} ${d.detail ?? ''}`)).map(d => d.en)).toEqual([]);
-  });
-
-  it('Ha-Jun matches its menu board: real dishes and prices, no steamboat, nothing off the board', () => {
-    const hajun = LUNCH.filter(d => d.place === 'Ha-Jun Korean');
-    expect(hajun.length).toBe(13);
-    expect(hajun.map(d => d.en)).toEqual(expect.arrayContaining(['Hot plate chicken', 'Dolsot bibimbap', 'Salmon don', 'Unagi don', 'Ginseng chicken soup with rice']));
-    expect(hajun.some(d => /steamboat|ramen|kimchi/i.test(d.en))).toBe(false);
-    // items the third-party site listed that are not on the board
-    for (const gone of ['Teriyaki chicken set', 'Salmon set', 'Beef porridge']) {
-      expect(LUNCH.map(d => d.en)).not.toContain(gone);
-    }
   });
 
   it('Idaten matches its menu board: niku udon at S$10.90 and two dons, no meat-free or fried bowls', () => {
