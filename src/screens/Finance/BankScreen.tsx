@@ -564,7 +564,7 @@ function AccountCard({ account, onOpen, onTransfer, onUpdate, onMove }: AccountP
         <button onClick={onOpen} className="flex-1 min-w-0 text-left">
           <AccountName account={account} />
         </button>
-        <ChevronRight size={20} aria-hidden className="shrink-0 self-start text-textMuted" />
+        <ChevronRight size={20} aria-hidden className="shrink-0 self-start -mr-1.5 text-textMuted" />
       </div>
       <p className="mt-3 text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account, tradesOf(loadHoldings(), account.id)), region)}</p>
       <Savings savings={openSavings(account)} region={region} onAdd={onMove} />

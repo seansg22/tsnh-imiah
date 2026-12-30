@@ -293,7 +293,7 @@ function StockCard({ lots, onOpen }: { lots: Lot[]; onOpen: () => void }) {
     <button type="button" onClick={onOpen} className={`block w-full bg-surface border border-peachLight rounded-2xl px-4 py-3 text-left ${cardShadow}`}>
       <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-extrabold text-app-text">{symbol}</span>
-        <ChevronRight size={18} aria-hidden className="shrink-0 text-textMuted" />
+        <ChevronRight size={18} aria-hidden className="shrink-0 -mr-1.5 text-textMuted" />
       </span>
       {failed && !prices && <p role="alert" className="mt-1 text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
       {prices && h && (
