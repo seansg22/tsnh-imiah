@@ -92,9 +92,14 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 ### RSU (`mom-rsu`, logic in `financeStock.ts`)
 
-- Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. One entry per vest date; a new entry cannot be in the future. No `price` means the API price (`vestPriceOf`).
-- Vests by date on its own. Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
-- Deleting a sale returns its shares. A vest with sold parts cannot be edited or deleted.
+- Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. Add saves a grant (total, grant date, years, months per batch) as one entry per batch (`grantBatches`), each with `grant`.
+- A grant batch with no `price` is unvested, even past its date (`isPending`): today's price is shown as an estimate, and a Vest button on the history row asks for price and shares received.
+- History has a row per grant (on its grant day) and per batch. No separate card for a grant.
+- A grant's row deletes it as a whole (not once a part is sold) and edits it before any batch is confirmed.
+- Entries saved before grants have no `grant`: no `price` means the API price (`vestPriceOf`), and they vest by date on their own.
+- Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
+- A sale with "Deduct from current RSUs" No is saved as its own sold entry with `noDeduct`: history (and the account, if picked) only, held shares unchanged.
+- Deleting a sale returns its shares (a `noDeduct` one is just removed, `undoSales`). A vest with sold parts cannot be edited or deleted.
 - `loadHoldings` gives Bank the lots, RSUs and expenses.
 
 ### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)

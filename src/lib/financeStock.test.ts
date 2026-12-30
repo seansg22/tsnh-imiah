@@ -101,6 +101,6 @@ it('vestPriceOf: old entries use the price of the vest day, a typed price wins',
 it('rsuHistory: a vest keeps its full count after a part is sold', () => {
   const old = { id: '1', market: 'nyse' as const, symbol: 'SE', shares: 28, date: '2026-01-05' };
   const part = { ...old, id: '2', shares: 12, sold: { date: '2026-02-01', price: 100 } };
-  const rows = rsuHistory([old, part, { ...old, id: '3', date: '2027-01-01' }], '2026-12-29');
-  expect(rows.map(r => [r.sell, r.date, r.rsus.reduce((n, x) => n + x.shares, 0)])).toEqual([[true, '2026-02-01', 12], [false, '2026-01-05', 40]]);
+  const rows = rsuHistory([old, part, { ...old, id: '3', date: '2027-01-01' }]);
+  expect(rows.map(r => [r.sell, r.date, r.rsus.reduce((n, x) => n + x.shares, 0)])).toEqual([[false, '2027-01-01', 28], [true, '2026-02-01', 12], [false, '2026-01-05', 40]]);
 });

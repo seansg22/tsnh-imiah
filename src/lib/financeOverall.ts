@@ -2,7 +2,7 @@ import { addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { BANKS, type Region } from '../data/banks';
 import { balance, interestOf, maturityOf, openSavings, total, type BankAccount } from './financeBank';
 import type { Expense } from './financeExpense';
-import { isVested, tradesOf, type Lot, type Market, type Rsu } from './financeStock';
+import { isPending, isVested, tradesOf, type Lot, type Market, type Rsu } from './financeStock';
 
 export type Currency = 'vnd' | 'sgd' | 'usd';
 export interface Rates { id: string; sgd: number; usd: number } // VND for 1 SGD and for 1 USD
@@ -172,6 +172,6 @@ export function assetsAt({ accounts, lots, rsus, expenses = [] }: Omit<Data, 'pr
     sum += exchange(money, bankCurrency(BANKS.find(b => b.id === a.bankId)?.region ?? 'sg'), to, rates);
   }
   for (const l of lots) if (holding(l) && l.price) sum += exchange((l.amount / l.price) * price(l), marketCurrency(l.market), to, rates);
-  for (const r of rsus) if (holding(r)) sum += exchange(r.shares * price(r), marketCurrency(r.market), to, rates);
+  for (const r of rsus) if (holding(r) && !isPending(r)) sum += exchange(r.shares * price(r), marketCurrency(r.market), to, rates);
   return sum;
 }

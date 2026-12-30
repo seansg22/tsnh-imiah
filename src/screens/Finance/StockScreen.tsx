@@ -175,8 +175,11 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
 
 // an RSU grant is passed as a lot with price 1 and amount = shares
 // ownedAt: for pooled RSUs, how many shares can be sold on a date
-export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?: (date: string) => number; onSave: (part: number, sold: Sold) => void; onClose: () => void }) {
+export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?: (date: string) => number; onSave: (part: number, sold: Sold, historyOnly?: number) => void; onClose: () => void }) {
   const { t } = useLang();
+  // RSU only: 'no' saves the sale in the history and leaves the shares held
+  const [deduct, setDeduct] = useSaved<'yes' | 'no'>(`${FIELD}deduct`, 'yes');
+  const keep = deduct === 'no';
   const [mode, setMode] = useSaved<Mode>(`${FIELD}mode`, 'shares');
   const [typed, setTyped] = useSaved<string | null>(`${FIELD}typed`, null); // shares or money; null in shares mode: all of them
   const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, null);
@@ -197,8 +200,8 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   const text = all ? (owned ? String(Math.round(owned * 10_000) / 10_000) : '') : typed ?? '';
   const input = parseAmount(text, region);
   const shares = all ? owned : mode === 'shares' ? input : input && price ? input / price : null;
-  const tooMany = !!shares && !!owned && shares > owned + 0.0001;
-  const badDate = date < lot.date || date > today();
+  const tooMany = !keep && !!shares && !!owned && shares > owned + 0.0001;
+  const badDate = (!keep && date < lot.date) || date > today();
   const bank = useAccount(lot.market, false); // where the money goes is always the user's choice
   const [sgdText, setSgdText] = useSaved(`${FIELD}sgdText`, '');
   const received = lot.market === 'hose' ? shares && price && Math.round(shares * price) : parseAmount(sgdText, 'sg');
@@ -213,9 +216,11 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
 
   function save() {
     setTried(true);
-    if (!shares || !owned || !price || tooMany || badDate || (!bank.outside && (!bank.account || !received))) return;
+    if (!shares || (!keep && !owned) || !price || tooMany || badDate || (!bank.outside && (!bank.account || !received))) return;
     // within a rounding of everything counts as everything, so no crumb is left open
-    onSave(shares >= owned - 0.0001 ? 1 : shares / owned, { date, price, ...(bank.account && { accountId: bank.account.id, received: received || undefined }) });
+    const sold = { date, price, ...(bank.account && { accountId: bank.account.id, received: received || undefined }) };
+    if (keep) onSave(0, sold, shares);
+    else onSave(shares >= owned! - 0.0001 ? 1 : shares / owned!, sold);
   }
 
   return (
@@ -235,6 +240,7 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
+        {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
         <ModeToggle mode={mode} sharesKey={ownedAt && 'rsu.byCount'} onChange={m => { setMode(m); setTyped(null); }} />
         <BigInput title={mode === 'shares' ? t(sharesKey) : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
         <label className="block">

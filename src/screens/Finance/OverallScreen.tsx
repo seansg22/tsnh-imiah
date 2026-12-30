@@ -191,7 +191,7 @@ async function withPrices({ accounts, lots, rsus, expenses }: ReturnType<typeof 
   const held = [...lots, ...rsus].filter(x => !x.sold);
   const prices = Object.fromEntries(await Promise.all(held.map(async x => [priceKey(x), await price(x.market, x.symbol, now)] as const)));
   const priced = await Promise.all(lots.map(async l => (l.price ? l : { ...l, price: await price(l.market, l.symbol, l.date) })));
-  const vested = await Promise.all(rsus.map(async r => (r.price ? r : { ...r, price: await price(r.market, r.symbol, r.date) })));
+  const vested = await Promise.all(rsus.map(async r => (r.price || r.grant ? r : { ...r, price: await price(r.market, r.symbol, r.date) })));
   // for the chart: today and the same day of each of the 12 months before, with every price since then
   const dates = Array.from({ length: 13 }, (_, i) => format(subMonths(parseISO(now), 12 - i), 'yyyy-MM-dd'));
   const series = Object.fromEntries(await Promise.all([...lots, ...rsus].map(async x => [priceKey(x), await getPrices(x.market, x.symbol, back(dates[0]), now)] as const)));
