@@ -88,7 +88,7 @@ function VestForm({ pending, onSave, onClose }: { pending: Rsu[]; onSave: (share
 const RING = 2 * Math.PI * 52;
 
 // one stock: the units that can be sold today and the ones still locked, at today's price
-function PoolCard({ market, symbol, available, locked, onSell }: { market: Market; symbol: string; available: number; locked: number; onSell: () => void }) {
+function PoolCard({ market, symbol, available, locked }: { market: Market; symbol: string; available: number; locked: number }) {
   const { t } = useLang();
   // only how the card shows the money, so it is not saved
   const [currency, setCurrency] = useState<'usd' | 'sgd'>('usd');
@@ -102,9 +102,11 @@ function PoolCard({ market, symbol, available, locked, onSell }: { market: Marke
   };
   return (
     <div className={heroCard}>
-      <p className="text-base font-extrabold text-app-text">{t('rsu.youHave', { n: shareCount(available) })}</p>
-      <div className="mt-3 ml-auto w-32">
-        <Chips title={t('overall.total')} hideTitle cols="grid-cols-2" value={currency} onChange={setCurrency} options={[['usd', 'USD'], ['sgd', 'SGD']]} />
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="text-xs font-bold text-textMuted">{t('rsu.currency')}</span>
+        <div className="w-32">
+          <Chips title={t('rsu.currency')} hideTitle cols="grid-cols-2" value={currency} onChange={setCurrency} options={[['usd', 'USD'], ['sgd', 'SGD']]} />
+        </div>
       </div>
       {/* the ring: the part of all units that can be sold today */}
       <div className="relative mx-auto mt-2 size-48">
@@ -130,7 +132,6 @@ function PoolCard({ market, symbol, available, locked, onSell }: { market: Marke
           </Fragment>
         ))}
       </div>
-      <button disabled={!available} onClick={onSell} className={`${primaryBtn} mt-4 !text-sm disabled:opacity-40`}>{t('stock.sell')}</button>
       <div className="mt-4 flex items-end justify-between gap-2 text-left">
         <span>
           <span className="block text-xs font-bold text-textMuted">{t('rsu.sharePrice')}</span>
@@ -196,7 +197,7 @@ export function RsuScreen() {
   // a history-only sale (noDeduct) is not part of what was granted or vested
   const sum = (list: Rsu[]) => list.reduce((n, r) => n + r.shares, 0);
   const own = rsus.filter(r => !r.noDeduct);
-  // ponytail: one Sell button, for the company's stock (else the first pool of old entries)
+  // ponytail: one Sell button (on the Sold card), for the company's stock (else the first pool of old entries)
   const sellKey = (pools.find(([key]) => key === `${COMPANY.market}|${COMPANY.symbol}`) ?? pools[0])?.[0];
   const selling = form?.type === 'sell' ? pools.find(([key]) => key === form.key)?.[1] : undefined;
   return (
@@ -209,8 +210,8 @@ export function RsuScreen() {
           </div>
         </div>
         <div className="mt-5 flex flex-col gap-4">
-          {pools.length === 0 && <PoolCard {...COMPANY} available={0} locked={unvested} onSell={() => {}} />}
-          {pools.map(([key, pool]) => <PoolCard key={key} market={pool[0].market} symbol={pool[0].symbol} available={sum(pool)} locked={key === sellKey ? unvested : 0} onSell={() => setForm({ type: 'sell', key })} />)}
+          {pools.length === 0 && <PoolCard {...COMPANY} available={0} locked={unvested} />}
+          {pools.map(([key, pool]) => <PoolCard key={key} market={pool[0].market} symbol={pool[0].symbol} available={sum(pool)} locked={key === sellKey ? unvested : 0} />)}
           <ActionCard Icon={Gift} title={t('rsu.granted')} shares={sum(own)} hint={unvested ? `${t('rsu.unvested')}: ${shareCount(unvested)}` : undefined} action={t('finance.add')} onClick={() => setForm({ type: 'add' })} />
           <ActionCard Icon={BadgeCheck} title={t('rsu.vested')} shares={sum(own.filter(r => isVested(r, today())))} action={t('rsu.vest')} disabled={!unvested} onClick={() => setForm({ type: 'vest' })} />
           <ActionCard Icon={Banknote} title={t('stock.sold')} shares={sum(rsus.filter(r => r.sold))} action={t('stock.sell')} disabled={!sellKey} onClick={() => setForm({ type: 'sell', key: sellKey })} />
