@@ -105,7 +105,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 ### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)
 
-- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and events of the next 12 months (savings ending, RSU vests).
+- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and every event still to come (savings ending, RSU vests; nothing past).
 - Income per year: 12 months of balance change and saving interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
 - Balance change: the `adjust` amounts after the first update day (the starting point), about the last 12 months, divided by the months between (at least 1).
 - The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price.

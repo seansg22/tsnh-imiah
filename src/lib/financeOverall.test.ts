@@ -86,8 +86,13 @@ describe('overallOf', () => {
     expect(all.lines.find(l => l.part === 'gain')?.sold).toBe(false);
   });
 
-  it('lists what comes in the next 12 months, soonest first', () => {
-    expect(o.events.map(e => [e.kind, e.date])).toEqual([['vest', '2027-03-01'], ['saving', '2027-04-01']]);
+  it('lists everything still to come, soonest first', () => {
+    expect(o.events.map(e => [e.kind, e.date])).toEqual([['vest', '2027-03-01'], ['saving', '2027-04-01'], ['vest', '2028-06-01']]);
+  });
+
+  it('leaves out what is already past', () => {
+    const due: Data = { accounts: [account], lots: [], rsus: [{ id: 'g', market: 'nyse', symbol: 'SE', shares: 1, date: '2026-06-01', grant: { id: 'x', date: '2026-03-01', shares: 1, years: 1, every: 3 } }], prices: { 'nyse:SE': 100 } };
+    expect(overallOf(due, rates, '2027-05-01', 'sgd').events).toEqual([]);
   });
 
   it('counts stock profit: sold in full, held over a year as a yearly average, a loss takes away', () => {

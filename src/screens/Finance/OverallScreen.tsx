@@ -370,7 +370,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="min-w-0 break-words text-xs font-bold text-app-text">{title(e)}</span>
-                        <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">+{money(e.amount, e.currency)}</span>
+                        <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">{e.shares === undefined ? `+${money(e.amount, e.currency)}` : `+${e.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })} RSU`}</span>
                       </span>
                       <span className="mt-0.5 flex justify-between gap-2 text-[11px] text-textMuted">
                         <span className="min-w-0 break-words">{e.name}</span>

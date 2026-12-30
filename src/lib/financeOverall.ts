@@ -35,6 +35,7 @@ export interface MoneyEvent {
   name: string;
   amount: number; // in its own currency
   currency: Currency;
+  shares?: number; // vests only: shown instead of the money
 }
 
 export type Part = 'bank' | 'saving' | 'stock' | 'rsu' | 'change' | 'savingInterest' | 'vest' | 'gain';
@@ -58,7 +59,6 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     if (same) same.amount += amount;
     else if (amount) lines.push({ part, name, amount, date, sold, bankId, currency });
   };
-  const until = format(addMonths(parseISO(today), 12), 'yyyy-MM-dd');
   const since = format(addMonths(parseISO(today), -12), 'yyyy-MM-dd');
 
   for (const a of accounts) {
@@ -97,7 +97,7 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
         monthly.savingInterest += perMonth;
         add('savingInterest', name, perMonth, date, undefined, a.bankId, currency);
       }
-      if (date <= until) events.push({ key: s.id, date, kind: 'saving', name, amount: s.amount + interestOf(s, region), currency });
+      events.push({ key: s.id, date, kind: 'saving', name, amount: s.amount + interestOf(s, region), currency });
     }
   }
 
@@ -137,9 +137,7 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
       add('rsu', r.symbol, inTo, undefined, undefined, undefined, marketCurrency(r.market));
     } else {
       locked += inTo;
-      if (r.date <= until) {
-        events.push({ key: r.id, date: r.date, kind: 'vest', name: r.symbol, amount: value, currency: marketCurrency(r.market) });
-      }
+      events.push({ key: r.id, date: r.date, kind: 'vest', name: r.symbol, amount: value, currency: marketCurrency(r.market), shares: r.shares });
     }
   }
 
@@ -153,7 +151,8 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     income: { ...monthly, vest: vests / 12, gain: gains / 12 },
     perMonth,
     perYear: perMonth * 12,
-    events: events.sort((a, b) => a.date.localeCompare(b.date)),
+    // coming up only: a matured saving or an unconfirmed vest is handled on its own page
+    events: events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
 
