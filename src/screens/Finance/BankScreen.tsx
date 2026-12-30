@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { BANKS, glowOf, type Bank, type Region } from '../../data/banks';
 import { BalanceChart } from './BalanceChart';
-import { BigInput, Chips, label, Logo, Result } from './formParts';
+import { BigInput, Chips, label, Logo, FormHero, Result } from './formParts';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { loadHoldings, tradesOf } from '../../lib/financeStock';
@@ -87,7 +87,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
   }
 
   return (
-    <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         <div>
           <span className={label}>{t('bank.bank')}</span>
@@ -105,7 +105,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
           <span className={label}>{t('bank.number')}</span>
           <input value={number} onChange={e => setNumber(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
         </label>
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -113,30 +113,14 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
 
 function YesNo({ title, value, onChange }: { title: string; value: boolean; onChange: (v: boolean) => void }) {
   const { t } = useLang();
-  return (
-    <div role="group" aria-label={title}>
-      <span className={label}>{title}</span>
-      <div className="grid grid-cols-2 gap-2">
-        {[true, false].map(v => (
-          <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-10 px-2 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
-            {t(v ? 'bank.yes' : 'bank.no')}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  return <Chips title={title} cols="grid-cols-2" value={value ? 'yes' : 'no'} onChange={v => onChange(v === 'yes')} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />;
 }
 
 // the account the money moves in or out of
 function AccountHero({ account, value, region }: { account: BankAccount; value: number; region: Region }) {
+  const { t } = useLang();
   const bank = bankOf(account.bankId);
-  return (
-    <div className="flex items-center gap-3 px-1">
-      <Logo bank={bank} />
-      <span className="flex-1 min-w-0 truncate text-sm font-extrabold text-app-text">{account.name || bank?.name}</span>
-      <span className="text-sm font-extrabold tabular-nums text-app-text">{formatMoney(value, region)}</span>
-    </div>
-  );
+  return <FormHero logo={<Logo bank={bank} />} title={account.name || bank?.name || ''} hint={bank?.name} name={t('bank.balance')} value={formatMoney(value, region)} />;
 }
 
 function BigAmount({ region, text, onChange, autoFocus }: { region: Region; text: string; onChange: (v: string) => void; autoFocus?: boolean }) {
@@ -161,12 +145,12 @@ function UpdateForm({ account, onSave, onClose }: { account: BankAccount; onSave
   }
 
   return (
-    <FullPageForm title={t('bank.update')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('bank.update')}</button>}>
+    <FullPageForm title={t('bank.update')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('bank.update')}</button>}>
       <div className="space-y-3">
         <AccountHero account={account} value={left} region={region} />
         <BigAmount autoFocus region={region} text={text} onChange={setText} />
-        <p className="text-center text-xs text-textMuted">{t('bank.updateHint')}</p>
-        {tried && typed === null && <p role="alert" className="text-center text-xs font-bold text-red-500">{t('bank.needAmount')}</p>}
+        <p className="text-center text-sm text-textMuted">{t('bank.updateHint')}</p>
+        {tried && typed === null && <p role="alert" className="text-center text-sm font-bold text-red-500">{t('bank.needAmount')}</p>}
       </div>
     </FullPageForm>
   );
@@ -214,11 +198,10 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
   }
 
   return (
-    <FullPageForm title={t(edit ? 'bank.editSaving' : from ? 'bank.reinvest' : 'bank.move')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t(edit ? 'eat.save' : from ? 'bank.reinvest' : 'bank.move')}</button>}>
+    <FullPageForm title={t(edit ? 'bank.editSaving' : from ? 'bank.reinvest' : 'bank.move')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t(edit ? 'eat.save' : from ? 'bank.reinvest' : 'bank.move')}</button>}>
       <div className="space-y-3">
         <AccountHero account={account} value={left} region={region} />
         <BigAmount autoFocus={!from && !edit} region={region} text={text} onChange={setText} />
-        {!from && <YesNo title={t('bank.deduct')} value={deduct} onChange={setDeduct} />}
         <Chips title={t('bank.period')} cols="grid-cols-3" value={months} onChange={setMonths} options={PERIODS.map(m => [m, t('bank.months', { n: m })])} />
         <label className="block">
           <span className={label}>{t('bank.rate')}</span>
@@ -236,7 +219,6 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
             )}
           </label>
         )}
-        {payout !== null && <Result title={t('bank.payout')} value={formatMoney(payout, region)} />}
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
@@ -245,7 +227,9 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
           <span className={label}>{t('bank.note')}</span>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
         </label>
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error, { max: MAX_PARTS })}</p>}
+        {!from && <YesNo title={t('bank.deduct')} value={deduct} onChange={setDeduct} />}
+        {payout !== null && <Result title={t('bank.payout')} value={formatMoney(payout, region)} />}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error, { max: MAX_PARTS })}</p>}
       </div>
     </FullPageForm>
   );
@@ -317,7 +301,7 @@ function TransferForm({ account, others, onSave, onClose }: { account: BankAccou
   }
 
   return (
-    <FullPageForm title={t('bank.transfer')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('bank.transfer')}</button>}>
+    <FullPageForm title={t('bank.transfer')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('bank.transfer')}</button>}>
       <div className="space-y-3">
         <AccountHero account={account} value={left} region={region} />
         <div className="relative z-10 -my-1 flex justify-center">
@@ -353,7 +337,6 @@ function TransferForm({ account, others, onSave, onClose }: { account: BankAccou
             <input inputMode="numeric" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
           </label>
         )}
-        {to && received !== null && <Result title={t('bank.receives')} value={`+${formatMoney(received, toRegion)}`} />}
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
@@ -362,7 +345,8 @@ function TransferForm({ account, others, onSave, onClose }: { account: BankAccou
           <span className={label}>{t('bank.note')}</span>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
         </label>
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        {to && received !== null && <Result title={t('bank.receives')} value={`+${formatMoney(received, toRegion)}`} />}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -510,51 +494,30 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
     : rate === null ? null : interestForDays(saving.amount, rate, saving.date, date, region);
 
   return (
-    <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badDate && onSave({ date, interest, noCredit: credit ? undefined : true })} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badDate && onSave({ date, interest, noCredit: credit ? undefined : true })} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        <div className="text-center">
-          <p className="text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(saving.amount, region)}</p>
-          <p className="text-xs font-bold text-textMuted">{t('bank.months', { n: saving.months })} · {t('bank.perYear', { rate: saving.rate })}</p>
-        </div>
+        <FormHero title={t('bank.inSaving')} hint={`${t('bank.months', { n: saving.months })} · ${t('bank.perYear', { rate: saving.rate })}`} name={t('bank.amount')} value={formatMoney(saving.amount, region)} />
         <YesNo title={t('bank.credit')} value={credit} onChange={setCredit} />
         {!credit && (
-          <p role="alert" className="text-xs font-bold text-red-500">
+          <p role="alert" className="text-sm font-bold text-red-500">
             {t('bank.notCredited', { amount: formatMoney(saving.amount, region) })}
           </p>
+        )}
+        {credit && (
+          <>
+            {/* the typed number means something else after a switch, so it starts again */}
+            <Chips title={t('bank.received')} cols="grid-cols-2" value={byRate ? 'rate' : 'money'} onChange={v => { if ((v === 'rate') !== byRate) { setByRate(v === 'rate'); setText('0'); } }} options={[['money', t('bank.amount')], ['rate', t('bank.byRate')]]} />
+            <BigInput title={byRate ? t('bank.rate') : `${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={byRate || region === 'sg' ? 'decimal' : 'numeric'} value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} preview={byRate && interest !== null ? `+${formatMoney(interest, region)}` : undefined} />
+          </>
         )}
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
-          {badDate && <p role="alert" className="mt-1 text-center text-xs font-bold text-red-500">{t('bank.badCloseDate')}</p>}
+          {badDate && <p role="alert" className="mt-1 text-center text-sm font-bold text-red-500">{t('bank.badCloseDate')}</p>}
         </div>
-        {credit && (
-          <>
-            <div>
-              <span className={label}>{t('bank.received')}</span>
-              <div role="group" aria-label={t('bank.received')} className="mb-2 grid grid-cols-2 gap-2">
-                {[false, true].map(v => (
-                  // the typed number means something else after a switch, so it starts again
-                  <button key={String(v)} type="button" aria-pressed={byRate === v} onClick={() => { if (byRate !== v) { setByRate(v); setText('0'); } }} className={`min-h-10 px-2 rounded-full border text-xs font-extrabold active:scale-95 transition ${byRate === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
-                    {t(v ? 'bank.byRate' : 'bank.amount')}
-                  </button>
-                ))}
-              </div>
-              <label className="block">
-                <span className={label}>{byRate ? t('bank.rate') : `${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`}</span>
-                <input inputMode={byRate || region === 'sg' ? 'decimal' : 'numeric'} value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
-              </label>
-              {byRate && interest !== null && <span className="block mt-1 text-sm font-bold text-peachDark">+{formatMoney(interest, region)}</span>}
-            </div>
-            {interest === null ? (
-              <p role="alert" className="text-center text-xs font-bold text-red-500">{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</p>
-            ) : (
-              <div className="flex justify-between text-sm font-bold">
-                <span className="text-textMuted">{t('bank.payout')}</span>
-                <span className="tabular-nums text-peachDark">{formatMoney(total([saving, { ...saving, amount: interest }]), region)}</span>
-              </div>
-            )}
-          </>
-        )}
+        {credit && (interest === null
+          ? <p role="alert" className="text-center text-sm font-bold text-red-500">{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</p>
+          : <Result title={t('bank.payout')} value={formatMoney(total([saving, { ...saving, amount: interest }]), region)} />)}
       </div>
     </FullPageForm>
   );

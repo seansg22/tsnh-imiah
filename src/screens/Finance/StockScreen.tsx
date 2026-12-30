@@ -16,7 +16,7 @@ import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { BalanceChart } from './BalanceChart';
-import { BigInput, Chips, label, Result } from './formParts';
+import { BigInput, Chips, label, FormHero, Result } from './formParts';
 import { StickyBar } from './StickyBar';
 import { heroCard, heroPill } from './heroStyle';
 import { loadRates, priceKey, stocksInVnd } from '../../lib/financeOverall';
@@ -152,15 +152,11 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   }
 
   return (
-    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.buy')}</button>}>
+    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('stock.buy')}</button>}>
       <div className="space-y-3">
         <div>
           <span className={label}>{t('stock.stock')}</span>
           <StockSelect value={pick} onChange={p => { setPick(p); setTypedPrice(null); }} />
-        </div>
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
         </div>
         <ModeToggle mode={mode} onChange={m => { setMode(m); setText(''); }} />
         <BigInput title={mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} />
@@ -168,11 +164,15 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
           <span className={label}>{t('stock.price')} ({currency})</span>
           <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
-        {/* the other side of the sum, so a slip of a zero is easy to see */}
-        {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
+        <div>
+          <span className={label}>{t('eat.date')}</span>
+          <DateInput compact value={date} onChange={setDate} />
+        </div>
         {pick && <AccountSelect {...bank} allowOther />}
         {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        {/* the other side of the sum, so a slip of a zero is easy to see */}
+        {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -230,33 +230,24 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   }
 
   return (
-    <FullPageForm title={`${t('stock.sell')} ${ownedAt ? 'RSU' : lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('stock.sell')}</button>}>
+    <FullPageForm title={`${t('stock.sell')} ${ownedAt ? 'RSU' : lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('stock.sell')}</button>}>
       <div className="space-y-3">
-        <div className={`flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
-          <span className="flex-1 min-w-0">
-            <span className="block text-lg font-extrabold text-app-text">{lot.symbol}</span>
-            <span className="block text-xs text-textMuted">{marketName(lot.market)}</span>
-          </span>
-          <span className="text-right">
-            <span className="block text-xs font-bold text-textMuted">{t('stock.owned')}</span>
-            <span className="block text-sm font-extrabold tabular-nums text-app-text">{owned ? shareCount(owned) : ''}</span>
-          </span>
-        </div>
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-        </div>
-        {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
+        <FormHero title={lot.symbol} hint={marketName(lot.market)} name={t('stock.owned')} value={owned ? shareCount(owned) : ''} />
         {!ownedAt && <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />}
         <BigInput title={mode === 'shares' ? t(sharesKey) : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
         <label className="block">
           <span className={label}>{t('stock.price')} ({currency})</span>
           <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
-        {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : sharesKey)} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
+        <div>
+          <span className={label}>{t('eat.date')}</span>
+          <DateInput compact value={date} onChange={setDate} />
+        </div>
+        {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
         <AccountSelect {...bank} allowOther />
         {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : sharesKey)} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );

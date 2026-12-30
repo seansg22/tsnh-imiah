@@ -14,7 +14,7 @@ import { fundsOf, loadTrusts, parseUnits, TRUST_KEY, type TrustEntry } from '../
 import type { Region } from '../../data/banks';
 import { AccountSelect } from './AccountSelect';
 import { useAccount } from './useAccount';
-import { BigInput, Chips, label, Result } from './formParts';
+import { BigInput, Chips, FormHero, label, Result } from './formParts';
 import { heroCard, heroPill } from './heroStyle';
 
 type Fund = ReturnType<typeof fundsOf>[number];
@@ -39,7 +39,7 @@ function Field({ title, value, onChange, decimal = true, text }: { title: string
   );
 }
 
-const errorLine = (text: string | false | undefined) => text && <p role="alert" className="text-center text-xs font-bold text-red-500">{text}</p>;
+const errorLine = (text: string | false | undefined) => text && <p role="alert" className="text-center text-sm font-bold text-red-500">{text}</p>;
 
 function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -68,10 +68,8 @@ function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose
   }
 
   return (
-    <FullPageForm title={t('trust.add')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('trust.add')}</button>}>
+    <FullPageForm title={t('trust.add')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('trust.add')}</button>}>
       <div className="space-y-3">
-        <AccountSelect {...bank} />
-        <Chips title={t('trust.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />
         <Field title={t('trust.name')} value={name} onChange={setName} text />
         <BigInput title={`${t('bank.amount')} (${bank.region === 'vn' ? 'VND' : 'SGD'})`} inputMode={bank.region === 'vn' ? 'numeric' : 'decimal'} value={amountText} onChange={e => setAmount(e.target.value)} />
         <Field title={t('trust.units')} value={unitText} onChange={setUnits} />
@@ -79,6 +77,8 @@ function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} max={today()} />
         </div>
+        <Chips title={t('trust.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />
+        <AccountSelect {...bank} />
         {amount && units && <Result title={t('trust.perUnit')} value={navMoney(amount / units, bank.region)} />}
         {errorLine(error && t(error))}
       </div>
@@ -112,16 +112,16 @@ function RateForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: TrustEntr
   }
 
   return (
-    <FullPageForm title={t('trust.updateRate')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('trust.updateRate')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        <p className="text-center text-sm font-extrabold text-app-text">{fund.symbol}</p>
+        {/* today's value until a rate is typed, then what that rate gives */}
+        <FormHero title={fund.symbol} name={t('trust.value')} value={money(nav ? held.units * nav : fund.value, fund.region)} sub={nav ? signed(profit, money(Math.abs(profit), fund.region)) : undefined} />
         <Chips title={t('trust.profit')} hideTitle cols="grid-cols-2" value={sign} onChange={setSign} options={[[1, t('trust.gain')], [-1, t('trust.loss')]]} />
         <BigInput title={`${t('trust.rate')} (%)`} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} min={fund.since} max={today()} />
         </div>
-        {nav && <Result title={t('trust.value')} value={`${money(held.units * nav, fund.region)} (${signed(profit, money(Math.abs(profit), fund.region))})`} />}
         {errorLine(error && t(error))}
       </div>
     </FullPageForm>
@@ -158,9 +158,9 @@ function WithdrawForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: Trust
   }
 
   return (
-    <FullPageForm title={t('trust.withdraw')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('trust.withdraw')}</button>}>
+    <FullPageForm title={t('trust.withdraw')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('trust.withdraw')}</button>}>
       <div className="space-y-3">
-        <p className="text-center text-sm font-extrabold text-app-text">{fund.symbol}</p>
+        <FormHero title={fund.symbol} hint={`${t('trust.units')}: ${unitCount(fund.units)}`} name={t('trust.value')} value={money(fund.value, fund.region)} />
         <BigInput title={t('trust.units')} inputMode="decimal" value={unitText} onFocus={e => e.target.select()} onChange={e => setUnits(e.target.value)} />
         <Field title={`${t('trust.received')} (${fund.region === 'vn' ? 'VND' : 'SGD'})`} value={amountText} onChange={setTyped} decimal={fund.region !== 'vn'} />
         <div>

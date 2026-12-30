@@ -3,7 +3,7 @@ import { format, parseISO, subDays } from 'date-fns';
 import { ArrowRight, Gift, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
-import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
+import { cardShadow } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { Loading } from '../../components/shared/Loading';
@@ -17,7 +17,7 @@ import { BANKS } from '../../data/banks';
 import { getPrices, grantBatches, isPending, isVested, loadHoldings, loadRsus, RSU_KEY, rsuHistory, sellRsus, undoSales, undoVest, stockMoney, tradesOf, vestPriceOf, type Grant, type Price, type Rsu } from '../../lib/financeStock';
 import { priceString, useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
-import { BigInput, Chips, label, Logo } from './formParts';
+import { BigInput, Chips, FormHero, label, Logo } from './formParts';
 import { StickyBar } from './StickyBar';
 import { heroCard, heroPill } from './heroStyle';
 
@@ -47,17 +47,17 @@ function GrantForm({ grant, onSave, onClose }: { grant?: Grant; onSave: (batches
   }
 
   return (
-    <FullPageForm title={title} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{grant ? t('eat.save') : title}</button>}>
+    <FullPageForm title={title} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{grant ? t('eat.save') : title}</button>}>
       <div className="space-y-3">
         <BigInput title={t('rsu.count')} inputMode="numeric" value={text} onChange={e => setText(e.target.value)} />
-        <p className="text-center text-xs text-textMuted">{t('rsu.grantHint')}</p>
+        <p className="text-center text-sm text-textMuted">{t('rsu.grantHint')}</p>
+        <Chips title={t('rsu.years')} cols="grid-cols-4" value={years} onChange={setYears} options={[1, 2, 3, 4].map(n => [n, t('rsu.nYears', { n })])} />
+        <Chips title={t('rsu.every')} cols="grid-cols-4" value={every} onChange={setEvery} options={[1, 3, 6, 12].map(n => [n, t('rsu.nMonths', { n })])} />
         <div>
           <span className={label}>{t('rsu.grantDate')}</span>
           <DateInput compact value={date} onChange={setDate} min={`${new Date().getFullYear() - 10}-01-01`} max={today()} />
         </div>
-        <Chips title={t('rsu.years')} cols="grid-cols-4" value={years} onChange={setYears} options={[1, 2, 3, 4].map(n => [n, t('rsu.nYears', { n })])} />
-        <Chips title={t('rsu.every')} cols="grid-cols-4" value={every} onChange={setEvery} options={[1, 3, 6, 12].map(n => [n, t('rsu.nMonths', { n })])} />
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -79,15 +79,12 @@ function VestForm({ rsu, onSave, onClose }: { rsu: Rsu; onSave: (r: Rsu) => void
   }
 
   return (
-    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         {/* the count is the grant's: only the price is typed */}
-        <p className="pb-5 text-center text-4xl font-extrabold tabular-nums text-app-text">{shareCount(rsu.shares)} RSU</p>
-        <label className="block">
-          <span className={label}>{t('rsu.vestPrice')} (USD)</span>
-          <input inputMode="decimal" value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
+        <FormHero title={rsu.symbol} hint={format(parseISO(rsu.date), 'dd/MM/yyyy')} name={t('rsu.count')} value={`${shareCount(rsu.shares)} RSU`} />
+        <BigInput title={`${t('rsu.vestPrice')} (USD)`} inputMode="decimal" value={priceText} onChange={e => setTypedPrice(e.target.value)} />
+        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
   );
@@ -203,7 +200,7 @@ function SaleDelete({ sales, onConfirm, onClose }: { sales: Rsu[]; onConfirm: ()
         </div>
       ))}
       {refunds.length === 0 && <p className="rounded-2xl border border-dashed border-peachLight px-4 py-3 text-center text-sm text-textMuted">{t('rsu.noRefund')}</p>}
-      <p className="text-center text-xs font-bold text-red-500">{t('confirm.deleteHint')}</p>
+      <p className="text-center text-sm font-bold text-red-500">{t('confirm.deleteHint')}</p>
     </FullPageForm>
   );
 }

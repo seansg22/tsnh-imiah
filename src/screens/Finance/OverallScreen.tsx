@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO, subDays, subMonths } from 'date-fns';
-import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff, ChevronDown } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -56,28 +56,29 @@ function Breakdown({ lines, totals, currency, original }: { lines: Line[]; total
     <>
       {PARTS.map(p => {
         if (totals[p.key] === 0 && !lines.some(l => l.part === p.key)) return null;
-        const sums = original ? originals(lines.filter(l => l.part === p.key), original) : [money(totals[p.key], currency)];
-        // mixed currencies: one rough total (in VND), the rows keep their own
-        const sum = sums.length > 1 ? `≈ ${money(totals[p.key], currency)}` : sums[0];
+        const sum = money(totals[p.key], currency);
         return (
         <section key={p.key} className={card}>
-          <div className="flex items-center gap-2">
+          <details className="group">
+          <summary className="flex items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.fill}`} />
             <span className="flex-1 text-sm font-bold text-textMuted">{t(`overall.${p.key}`)}</span>
             <span className="text-sm font-extrabold tabular-nums text-app-text">{sum}</span>
-          </div>
-          <ul className="mt-2 border-t border-peachLight pt-1 empty:hidden">
+            <ChevronDown size={16} aria-hidden className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
+          </summary>
+          <ul className="mt-2 divide-y divide-peachLight border-t border-peachLight empty:hidden">
             {lines.filter(l => l.part === p.key).map(l => (
-              <li key={`${l.name}-${l.date}-${l.bankId}`} className="flex items-center gap-2 py-2 last:pb-0">
+              <li key={`${l.name}-${l.date}-${l.bankId}`} className={`flex gap-2 py-2.5 last:pb-0 ${p.key === 'trust' ? 'items-start' : 'items-center'}`}>
                 {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 pr-6">
                   <span className="block break-words text-xs font-bold text-app-text">{l.name}</span>
                   {l.date && <span className="block text-[11px] text-textMuted">{day(l.date)}</span>}
                 </span>
-                <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
+                <span className="whitespace-nowrap text-sm leading-4 font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
               </li>
             ))}
           </ul>
+          </details>
         </section>
         );
       })}
@@ -112,8 +113,7 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
   const [help, setHelp] = useSaved('overall.help', false);
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   const scaled = lines.map(l => ({ ...l, amount: l.amount * months }));
-  const all = scaled.filter(l => SOURCES.some(p => p === l.part));
-  const totals = original && all.length ? originals(all, original) : [money(perMonth * months, currency)];
+  const total = money(perMonth * months, currency);
   const groups = SOURCES.map(part => ({ part, rows: scaled.filter(l => l.part === part) })).filter(g => g.rows.length > 0);
 
   return (
@@ -134,28 +134,28 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
           <input type="checkbox" checked={unsold} onChange={e => onUnsold(e.target.checked)} className="h-4 w-4 accent-peachDark [color-scheme:dark]" />
           {t('overall.unsold')}
         </label>
-        <p className="mt-2 break-words text-center text-3xl font-extrabold tabular-nums text-peachDark">{totals.map(x => <span key={x} className="block">{x}</span>)}</p>
+        <p className="mt-2 break-words text-center text-3xl font-extrabold tabular-nums text-peachDark">{total}</p>
       </section>
 
       {groups.length === 0 && <EmptyState Icon={Wallet} title={t('overall.noIncome')} hint={t('overall.noIncomeHint')} />}
       {groups.map(({ part, rows }) => {
         const Icon = SOURCE_ICONS[part];
         const sum = rows.reduce((s, l) => s + l.amount, 0);
-        const sums = original ? originals(rows, original) : [];
-        // mixed currencies: one rough total, the rows keep their own
-        const total = sums.length === 1 ? sums[0] : `${sums.length ? '≈ ' : ''}${money(sum, currency)}`;
+        const total = money(sum, currency);
         return (
           <section key={part} className={card}>
-            <div className="flex items-center gap-2">
+            <details className="group">
+            <summary className="flex items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <Icon size={16} className="shrink-0 text-peachDark" />
               <span className="min-w-0 flex-1 text-sm font-bold text-textMuted">{t(`overall.${part}`)}</span>
               <span className={`text-sm font-extrabold tabular-nums ${sum < 0 ? 'text-red-500' : 'text-app-text'}`}>{total}</span>
-            </div>
+              <ChevronDown size={16} aria-hidden className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
+            </summary>
             <ul className="mt-2 border-t border-peachLight pt-1">
               {rows.map(l => (
                   <li key={`${l.name}-${l.date}-${l.sold}-${l.bankId}-${l.currency}`} className="flex items-center gap-2 py-2 last:pb-0">
                     {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 pr-6">
                       <span className="flex items-center gap-1.5">
                         <span className="min-w-0 break-words text-xs font-bold text-app-text">{l.name}</span>
                         {/* sold: a solid tag, still held: an outlined one */}
@@ -171,6 +171,7 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
                   </li>
               ))}
             </ul>
+            </details>
           </section>
         );
       })}
@@ -347,8 +348,8 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
           <>
             <section className={card}>
               <p className="text-xs font-extrabold uppercase text-textMuted">{t('overall.total')}</p>
-              <p className="mt-1 break-words text-3xl font-extrabold text-peachDark">{original && sum > 0 ? originals(o.lines.filter(l => PARTS.some(p => p.key === l.part)), original).map(x => <span key={x} className="block">{x}</span>) : show(o.total)}</p>
-              {o.locked > 0 && <p className="mt-1 text-xs font-bold text-textMuted">{t('overall.locked', { amount: original ? money(exchange(o.locked, 'vnd', 'usd', original), 'usd') : show(o.locked) })}</p>}
+              <p className="mt-1 break-words text-3xl font-extrabold text-peachDark">{show(o.total)}</p>
+              {o.locked > 0 && <p className="mt-1 text-xs font-bold text-textMuted">{t('overall.locked', { amount: show(o.locked) })}</p>}
               <button onClick={() => setEditRates(true)} className="mt-3 flex min-h-8 items-center gap-1.5 rounded-full border border-peachLight bg-surface px-3 py-1 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
                 <SlidersHorizontal size={13} className="shrink-0 text-peachDark" />
                 <span className="tabular-nums">1 SGD = {formatMoney(rates.sgd, 'vn')} · 1 USD = {formatMoney(rates.usd, 'vn')}</span>
@@ -376,7 +377,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-peachLight/60 text-base font-extrabold text-app-text">{day(e.date).getDate()}</span>
                     {/* two lines of their own: a long date below must not squeeze the name above */}
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
+                      <span className="flex items-center justify-between gap-8">
                         <span className="min-w-0 break-words text-xs font-bold text-app-text">{title(e)}</span>
                         <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">{e.shares === undefined ? `+${money(e.amount, e.currency)}` : `+${e.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })} RSU`}</span>
                       </span>

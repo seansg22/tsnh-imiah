@@ -1,5 +1,6 @@
 // pieces shared by the Finance money forms
-import type { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode } from 'react';
+import { cardShadow } from '../../components/shared/cardStyle';
 import { Landmark, Pencil } from 'lucide-react';
 import type { Bank } from '../../data/banks';
 
@@ -22,7 +23,7 @@ export function Chips<T extends string | number>({ title, options, value, onChan
       {!hideTitle && <span className={label}>{title}</span>}
       <div className={`grid ${cols} gap-2`}>
         {options.map(([v, text]) => (
-          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-xs font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full border text-sm font-extrabold active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
             {text}
           </button>
         ))}
@@ -36,7 +37,7 @@ export function BigInput({ title, preview, ...input }: InputHTMLAttributes<HTMLI
   return (
     <div className="rounded-2xl border border-peachLight bg-cream px-4 py-4 text-center focus-within:border-peachDark">
       <label className="block">
-        <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase text-textMuted">{title}<Pencil size={12} strokeWidth={2.6} aria-hidden className="text-peachDark" /></span>
+        <span className="inline-flex items-center gap-1 text-sm font-extrabold text-textMuted">{title}<Pencil size={12} strokeWidth={2.6} aria-hidden className="text-peachDark" /></span>
         <input {...input} placeholder="0" className="w-full bg-transparent text-center text-4xl font-extrabold tabular-nums text-app-text placeholder:text-textMuted outline-none" />
       </label>
       {preview && <p className="text-sm font-bold text-peachDark">{preview}</p>}
@@ -49,7 +50,25 @@ export function Result({ title, value }: { title: string; value: string }) {
   return (
     <div className="fade-in flex items-center justify-between gap-2 px-1">
       <p className="text-sm font-bold text-textMuted">{title}</p>
-      <p className="text-lg font-extrabold tabular-nums text-peachDark">{value}</p>
+      <p className="text-sm font-extrabold tabular-nums text-peachDark">{value}</p>
+    </div>
+  );
+}
+
+// the top card of every form that changes something already saved: what it is and its number now
+export function FormHero({ logo, title, hint, name, value, sub }: { logo?: ReactNode; title: string; hint?: string; name: string; value: string; sub?: string }) {
+  return (
+    <div className={`rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+      <div className="flex items-center gap-3">
+        {logo}
+        <span className="min-w-0 break-words">
+          <span className="block text-sm font-extrabold text-app-text">{title}</span>
+          {hint && <span className="block text-xs text-textMuted">{hint}</span>}
+        </span>
+      </div>
+      <p className="mt-2 text-sm font-bold text-textMuted">{name}</p>
+      <p className="text-2xl font-extrabold tabular-nums text-app-text">{value}</p>
+      {sub && <p className={`text-sm font-extrabold tabular-nums ${sub.startsWith('-') ? 'text-red-500' : 'text-peachDark'}`}>{sub}</p>}
     </div>
   );
 }
