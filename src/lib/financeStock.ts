@@ -152,10 +152,10 @@ export async function getPrices(market: Market, symbol: string, from: string, to
 // called when the app opens, so the prices are there (or on the way) before a Finance page is entered
 export function prefetchPrices() {
   const today = format(new Date(), DAY);
-  fetchRates(); // first in the queue: every total needs them
   const codes = new Map([...loadLots(), ...loadRsus()].map(x => [`${x.market}:${x.symbol}`, x]));
   // a failure is shown by the page that needs the price
   codes.forEach(x => getPrices(x.market, x.symbol, today, today).catch(() => {}));
+  fetchRates(); // after the prices: rates have a fallback to show, a vest cannot save without its price
 }
 
 // the price of that day, or of the last day before it (no trading on weekends)
