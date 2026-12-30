@@ -3,7 +3,7 @@ import { ChevronDown, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 
-export interface Tile { Icon: LucideIcon; label: string; value: number; unit: string; bar?: number } // bar: 0 to 1
+export interface Tile { Icon: LucideIcon; label: string; value: number; unit: string; bar?: number; over?: boolean } // bar: 0 to 1, over: past the limit, shown in red
 
 // same look as an IMIAH food diary card: stat tiles, tap to slide the detail open
 export function HistoryCard({ date, tiles, onEdit, onDelete, alwaysOpen, children }: { alwaysOpen?: boolean; date: string; tiles: Tile[]; onEdit: () => void; onDelete: () => void; children: ReactNode }) {
@@ -31,18 +31,18 @@ export function HistoryCard({ date, tiles, onEdit, onDelete, alwaysOpen, childre
         </span>
       </div>
       <div className="mt-2.5 flex items-stretch gap-2">
-        {tiles.map(({ Icon, label, value, unit, bar }) => (
+        {tiles.map(({ Icon, label, value, unit, bar, over }) => (
           <div key={label} className={`min-w-0 rounded-2xl bg-peachLight/50 px-3 py-2 ${bar === undefined ? 'flex-1' : 'flex-[1.5]'}`}>
             <p className="flex items-center gap-1 text-peachDark">
               <Icon size={14} strokeWidth={2.5} className="shrink-0" />
               <span className="truncate text-[11px] font-semibold text-textMuted">{label}</span>
             </p>
-            <p className="mt-1.5 text-lg font-extrabold leading-none text-app-text tabular-nums">
+            <p className={`mt-1.5 text-lg font-extrabold leading-none tabular-nums ${over ? 'text-red-500' : 'text-app-text'}`}>
               {value || '-'}<span className="ml-0.5 text-xs font-bold text-textMuted">{value ? unit : ''}</span>
             </p>
             {bar !== undefined && (
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-peachLight">
-                <div className="h-full rounded-full bg-peachDark" style={{ width: `${Math.min(bar, 1) * 100}%` }} />
+                <div className={`h-full rounded-full ${over ? 'bg-red-500' : 'bg-peachDark'}`} style={{ width: `${Math.min(bar, 1) * 100}%` }} />
               </div>
             )}
           </div>

@@ -212,12 +212,12 @@ function DishPicker({ title, options, current, optional, onPick, onClose }: { ti
   );
 }
 
-type FormError = 'eat.missing' | 'eat.nameMissing' | 'eat.tooMuch' | 'eat.dateTaken';
+type FormError = 'eat.missing' | 'eat.nameMissing' | 'eat.dateTaken';
 type Draft = { at: string } & Partial<Entry>; // a new record starts empty, save needs morning and lunch
 
 // full page modal for a day's meals: a new record (date input, today by default) or an edit of a history entry
 // (the date is shown but cannot change). Pick each dish by hand or let the system pick all of them.
-// Save is always clickable, it shows an error instead when the day is over MAX_KCAL or the date already has a record.
+// Save is always clickable, it shows an error instead when the form cannot be saved. Over MAX_KCAL only warns.
 function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Draft; isNew: boolean; history: Entry[]; onSave: (e: Entry) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const [draft, setDraft] = useSaved<Draft>(`${FIELD}draft`, entry);
@@ -252,7 +252,6 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Draft; i
     if (!morning || !lunch) return setErrors(['eat.missing']);
     const extras = cleanExtras(draft.extras);
     if (!extras) return setErrors(['eat.nameMissing']);
-    if (total > MAX_KCAL) found.push('eat.tooMuch');
     if (isNew && dateTaken(history, at)) found.push('eat.dateTaken');
     if (found.length) return setErrors(found);
     onSave({ ...draft, morning, lunch, extras: extras.length ? extras : undefined, at });
@@ -389,6 +388,8 @@ function EditModal({ entry, isNew, history, onSave, onClose }: { entry: Draft; i
         <div className={`text-center text-sm font-extrabold ${!rolling && total > MAX_KCAL ? 'text-red-500' : 'text-peachDark'}`}>
           {t('eat.totalDay', { kcal: rolling ? '-' : total, max: MAX_KCAL })}
         </div>
+        {/* a warning only, a day over the limit can still be saved */}
+        {!rolling && total > MAX_KCAL && <p role="alert" className="text-center text-xs font-bold text-red-500">{t('eat.tooMuch', { max: MAX_KCAL })}</p>}
         {errors.map(k => <p key={k} role="alert" className="text-center text-xs font-bold text-red-500">{t(k, { max: MAX_KCAL })}</p>)}
       </div>
 
@@ -465,7 +466,7 @@ export function DietScreen() {
                 key={e.at}
                 date={new Date(e.at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                 tiles={[
-                  { Icon: Flame, label: t('eat.totalLabel'), value: dayKcal(e), unit: 'kcal', bar: dayKcal(e) / MAX_KCAL },
+                  { Icon: Flame, label: t('eat.totalLabel'), value: dayKcal(e), unit: 'kcal', bar: dayKcal(e) / MAX_KCAL, over: dayKcal(e) > MAX_KCAL },
                   { Icon: Sunrise, label: t('eat.morning'), value: (e.morning.kcal ?? 0) + (e.morningDrink?.kcal ?? 0), unit: '' },
                   { Icon: Sun, label: t('eat.lunch'), value: (e.lunch.kcal ?? 0) + (e.lunchDrink?.kcal ?? 0), unit: '' },
                 ]}
