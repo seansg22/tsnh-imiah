@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LUNCH } from '../data/gymLunch';
 import { LUNCH_DRINKS, MORNING_DRINKS } from '../data/gymDrinks';
 import { MORNING } from '../data/gymMorning';
-import { addEntry, atOfDate, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, matchDish, onePerDay, rollDay, searchDishes, splitMatch, withCurrent, type Dish, type Entry } from './gymFood';
+import { addEntry, atOfDate, cleanExtras, dateTaken, dateValue, dayKcal, dishSub, MAX_KCAL, MIN_LUNCH_KCAL, MORNING_MAX_KCAL, matchDish, onePerDay, rollDay, searchDishes, splitMatch, withCurrent, type Dish, type Entry } from './gymFood';
 
 describe('old saved history entries', () => {
   it('an entry saved before places existed is still a valid Dish', () => {
@@ -206,5 +206,35 @@ describe('search results', () => {
     expect(splitMatch('Thai Chicken rice', ' chicken ')).toEqual(['Thai ', 'Chicken', ' rice']);
     expect(splitMatch('Pho', '')).toEqual(['Pho', '', '']);
     expect(splitMatch('Pho', 'rice')).toEqual(['Pho', '', '']);
+  });
+});
+
+describe('rollDay with a locked heavy lunch', () => {
+  it('picks a morning that still fits', () => {
+    const d = (kcal: number) => ({ en: `${kcal}`, vi: '', kcal });
+    const r = rollDay({ morning: [d(350), d(100)], morningDrink: [d(0)], lunch: [d(800)], lunchDrink: [d(0)] }, () => 0);
+    expect(r.morning.kcal).toBe(100);
+  });
+});
+
+describe('hand typed food', () => {
+  const dish = (kcal?: number, en = 'x') => ({ en, vi: en, kcal });
+  const old: Entry = { at: '2026-01-01T12:00:00.000Z', morning: dish(100), lunch: dish(500) };
+
+  it('leaves old and empty entries as they were', () => {
+    expect(dayKcal(old)).toBe(600);
+    expect(dayKcal({})).toBe(0);
+    expect(cleanExtras(old.extras)).toEqual([]);
+  });
+
+  it('counts extras next to the old fields and keeps them through an edit', () => {
+    const e: Entry = { ...old, extras: [dish(50, 'Apple')] };
+    expect(dayKcal(e)).toBe(650);
+    expect(cleanExtras(e.extras)).toEqual(e.extras);
+  });
+
+  it('drops blank rows and refuses calories without a name', () => {
+    expect(cleanExtras([dish(undefined, ' '), dish(90, ' Cake ')])).toEqual([dish(90, 'Cake')]);
+    expect(cleanExtras([dish(90, '')])).toBeNull();
   });
 });

@@ -7,7 +7,8 @@ export type Dish = { en: string; vi: string; place?: string; kcal?: number; deta
 export const dishSub = (d: Dish) => (d.kcal ? `~${d.kcal} kcal` : '');
 
 // the drinks are optional: entries saved before drinks existed do not have them
-export type Entry = { at: string; morning: Dish; lunch: Dish; morningDrink?: Dish; lunchDrink?: Dish };
+// `extras` is food typed by hand, any number of them. Older entries do not have it
+export type Entry = { at: string; morning: Dish; lunch: Dish; morningDrink?: Dish; lunchDrink?: Dish; extras?: Dish[] };
 
 const dayKey = (iso: string) => {
   const d = new Date(iso);
@@ -51,8 +52,17 @@ export const MAX_KCAL = 1000;
 const kcalOf = (d?: Dish) => d?.kcal ?? 0;
 
 // total of everything in a day's record (entries saved before calories or drinks count what they have)
-export const dayKcal = (e: Pick<Entry, 'morning' | 'lunch' | 'morningDrink' | 'lunchDrink'>) =>
-  kcalOf(e.morning) + kcalOf(e.lunch) + kcalOf(e.morningDrink) + kcalOf(e.lunchDrink);
+export const dayKcal = (e: Partial<Omit<Entry, 'at'>>) =>
+  kcalOf(e.morning) + kcalOf(e.lunch) + kcalOf(e.morningDrink) + kcalOf(e.lunchDrink) + extrasKcal(e.extras);
+
+export const extrasKcal = (list: Dish[] = []) => list.reduce((sum, d) => sum + kcalOf(d), 0);
+
+// the typed rows as they are saved: blank rows are dropped. null when a row has calories but no name
+export function cleanExtras(rows: Dish[] = []): Dish[] | null {
+  const filled = rows.filter(d => d.en.trim() || d.kcal);
+  if (filled.some(d => !d.en.trim())) return null;
+  return filled.map(d => ({ ...d, en: d.en.trim(), vi: d.en.trim() }));
+}
 
 // the choices for an edit picker: the list, plus the saved dish when it is not in the list (an old entry
 // may hold a dish that was removed later), so opening an edit never loses or changes what the user saved
@@ -92,15 +102,19 @@ export const MIN_LUNCH_KCAL = 500;
 const SKIP_CHANCE = 0.5;
 const BIG_SHARE = 0.7;
 
-export function rollDay(p: Pools, rand: () => number = Math.random): Day {
+// `used` is what is already eaten outside these four (the hand typed food)
+export function rollDay(p: Pools, rand: () => number = Math.random, used = 0): Day {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)];
   const morningPairs = pairs(p.morning, p.morningDrink);
   const light = morningPairs.filter(m => pairKcal(m) <= MORNING_MAX_KCAL);
-  const mornings = light.length > 0 ? light : morningPairs;
+  const lunches = pairs(p.lunch, p.lunchDrink);
+  // leave room for the lightest lunch (matters when the lunch is locked to a heavy one)
+  const lightest = Math.min(...lunches.map(pairKcal));
+  const roomy = (light.length > 0 ? light : morningPairs).filter(m => pairKcal(m) + lightest <= MAX_KCAL - used);
+  const mornings = roomy.length > 0 ? roomy : morningPairs;
   const skips = mornings.filter(([food]) => !food.kcal);
   const [morning, morningDrink] = skips.length > 0 && rand() < SKIP_CHANCE ? pick(skips) : pick(mornings);
-  const left = MAX_KCAL - kcalOf(morning) - kcalOf(morningDrink);
-  const lunches = pairs(p.lunch, p.lunchDrink);
+  const left = MAX_KCAL - used - kcalOf(morning) - kcalOf(morningDrink);
   const fits = lunches.filter(l => pairKcal(l) <= left);
   const sizeable = fits.filter(([food]) => kcalOf(food) >= MIN_LUNCH_KCAL);
   const biggest = Math.max(0, ...sizeable.map(pairKcal));
