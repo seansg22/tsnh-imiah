@@ -70,6 +70,13 @@ describe('finance bank', () => {
     expect(updateBalance({ ...old, deposits: [] }, 0, '2026-02-01').deposits[0].amount).toBe(0);
   });
 
+  it('keeps one typed balance a day, the last one', () => {
+    const a = { id: 'a', bankId: 'sg-dbs', name: 'x', savings: [], deposits: [{ id: 'old', date: '2026-01-31', amount: 100, kind: 'adjust' as const }, { id: 'x', date: '2026-02-01', amount: 5, kind: 'adjust' as const }, { id: 'y', date: '2026-02-01', amount: 5, kind: 'adjust' as const }, { id: 't', date: '2026-02-01', amount: -10, kind: 'transfer' as const }] };
+    const next = updateBalance(a, 80, '2026-02-01');
+    expect(next.deposits.map(d => [d.id, d.amount])).toEqual([['old', 100], ['t', -10], ['x', -10]]);
+    expect(balance(next)).toBe(80);
+  });
+
   it('pays a matured saving back into the account once', () => {
     const s = { id: 's', date: '2026-01-01', amount: 10_000, rate: 5, months: 6 };
     const a = { id: 'a', bankId: 'sg-dbs', name: 'x', deposits: [{ id: 'd', date: '2026-01-01', amount: 10_000 }], savings: [s] };

@@ -65,8 +65,12 @@ export function convert(amount: number, from: Region, to: Region, rate: number) 
 
 // the user typed what the bank shows today: keep the difference. 0 is saved too, it dates the check
 export function updateBalance(a: BankAccount, typed: number, date: string, trades: { amount: number }[] = []): BankAccount {
-  const amount = (Math.round(typed * 100) - Math.round(balance(a, trades) * 100)) / 100;
-  return { ...a, deposits: [...a.deposits, { id: crypto.randomUUID(), date, amount, kind: 'adjust' }] };
+  // one update a day: typing again replaces it (same id, so the log shows an edit)
+  const today = (d: BankAccount['deposits'][number]) => d.kind === 'adjust' && d.date === date;
+  const id = a.deposits.find(today)?.id ?? crypto.randomUUID();
+  const rest = a.deposits.filter(d => !today(d));
+  const amount = (Math.round(typed * 100) - Math.round(balance({ ...a, deposits: rest }, trades) * 100)) / 100;
+  return { ...a, deposits: [...rest, { id, date, amount, kind: 'adjust' }] };
 }
 
 // money out of one account and into another: a negative entry and a positive one
