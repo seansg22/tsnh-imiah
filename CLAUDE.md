@@ -66,18 +66,20 @@ Rules for both:
 
 The sub apps were called Mom and Dad before. Saved strings keep the old names (`localStorage` keys `mom-*` and `dad-*`) because users already have data: never rename them. Old saved page ids are converted by `pageOf` (`src/lib/pageIds.ts`).
 
-- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `expense`, `bank`, `stock`, `rsu`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
-- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Expense, a Wallet dropdown (`walletOptions`: Banks, Stocks, RSU).
+- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `bank`, `stock`, `rsu`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
+- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Banks, an Invest dropdown (`investOptions`: Stocks, RSU).
 - **Colors:** see `Sub app theme colors` above.
 - The `Changing saved data` rules apply to every page here.
 - **Plan:** Bank also holds cards; Overall subtracts card debt.
 
 ### Bank (`mom-bank-accounts`, `financeBank.ts`)
 
-- Actions: Deposit, Transfer, Move to saving. Bank list in `src/data/banks.ts`, logos in `public/banks/`.
+- Actions: Update balance, Transfer, Move to saving. Bank list in `src/data/banks.ts`, logos in `public/banks/`.
+- Update balance: the user types what the bank shows. The difference from the app balance is saved as an `adjust` deposit (`updateBalance`), may be 0 or negative.
 - Transfer goes to another account or to Other (money only leaves). Between regions it uses a VND-per-SGD rate. It is saved as a minus and a plus `transfer` deposit.
 - A saving is taken from the balance unless "Deduct from account" is No (`noDeduct`; closing it still pays into the account). It can be closed early with the interest received; "Add to account" No keeps that money out (`closed.noCredit`).
-- Auto add (`incomes`, `interest`) is written to `deposits` by `postDue` (through `financePost.ts`), including missed dates.
+- A saving past its date stays open until the user taps Add to balance (`closeMatured`) or Re-invest (money plus interest into a new saving).
+- There is no auto add any more. Old accounts may still hold `incomes` and `interest` rules and `income` / `interest` deposits: keep them, never post new ones.
 - The account history is hidden in the UI only (`SHOW_HISTORY = false`). Keep it working: every new action that moves money must be saved and added to the history list.
 
 ### Stocks (`mom-stocks`, `financeStock.ts`)
@@ -97,15 +99,16 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 ### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)
 
-- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and events of the next 12 months.
-- Income per year: 12 months of fixed income and interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
+- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and events of the next 12 months (savings ending, RSU vests).
+- Income per year: 12 months of balance change and saving interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
+- Balance change: the `adjust` amounts after the first update day (the starting point), about the last 12 months, divided by the months between (at least 1).
 - The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price.
-- Spending by category is taken off the income (average month since the first expense, at most 12 months).
-- Shows VND, SGD, USD or Original (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`). Posts due income like Bank.
+- Old logged expenses between the first and last balance update are taken off the balance change.
+- Shows VND, SGD, USD or Original (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`).
 
-### Expense (`mom-expenses`, `financeExpense.ts`)
+### Old expenses (`mom-expenses`, `financeExpense.ts`)
 
-- Date, bank account, category, amount in the account's currency. Read into the balance and history through `tradesOf`, never written into the account.
+- The Expense page was removed. Saved expenses stay: they are still read into the balance and history through `tradesOf`. Never delete or rewrite the key.
 
 ### Finance history log
 

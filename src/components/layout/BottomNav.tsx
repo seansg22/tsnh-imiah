@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift, PiggyBank } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Landmark, Gift, PiggyBank } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -40,17 +40,16 @@ const gymTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'workout',  icon: Dumbbell,        label: 'nav.gymWorkout'  },
 ];
 
-// Finance bar: the app menu, the Overall dropdown, Expense, the Wallet dropdown
+// Finance bar: the app menu, the Overall dropdown, Banks, the Invest dropdown
 const overallOptions: typeof gymTabs = [
   { page: 'finance',       icon: ChartPie,      label: 'nav.financeAssets' },
   { page: 'financeIncome', icon: Coins,         label: 'nav.financeIncome' },
   { page: 'financeEvents', icon: CalendarClock, label: 'nav.financeEvents' },
 ];
 const financeTabs: typeof gymTabs = [
-  { page: 'expense', icon: Receipt, label: 'nav.financeExpense' },
+  { page: 'bank', icon: Landmark, label: 'nav.financeBank' },
 ];
-const walletOptions: typeof gymTabs = [
-  { page: 'bank', icon: Landmark,  label: 'nav.financeBank' },
+const investOptions: typeof gymTabs = [
   { page: 'stock',   icon: TrendingUp, label: 'nav.financeStock'   },
   { page: 'rsu',     icon: Gift,       label: 'nav.financeRsu'     },
 ];
@@ -177,7 +176,7 @@ export function BottomNav() {
             {dropdown(appOptions, LayoutGrid, 'nav.apps', false, financeTab)}
             {dropdown(overallOptions, ChartPie, 'nav.overall', overallOptions.some(o => o.page === state.currentPage), financeTab)}
             {financeTabs.map(item => tabButton(item, financeTab))}
-            {dropdown(walletOptions, Wallet, 'nav.financeWallet', walletOptions.some(o => o.page === state.currentPage), financeTab, 'right-0')}
+            {dropdown(investOptions, TrendingUp, 'nav.financeInvest', investOptions.some(o => o.page === state.currentPage), financeTab, 'right-0')}
           </> : <>
           {/* Left: Home + Progress */}
           <div className="contents">

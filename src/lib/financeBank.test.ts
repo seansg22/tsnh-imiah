@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BANKS } from '../data/banks';
-import { balance, interestForDays, nextDue, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, postDue, keepFrom, convert, transfer } from './financeBank';
+import { balance, interestForDays, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, updateBalance, closeMatured, convert, transfer } from './financeBank';
 
 describe('finance bank', () => {
   it('sums deposits without float drift', () => {
@@ -61,26 +61,22 @@ describe('finance bank', () => {
     expect(parseInterest('1,5', 'sg')).toBeNull();
   });
 
-  it('adds income and interest when their dates come, once', () => {
-    const old = { id: 'a', bankId: 'vn-acb', name: 'x', deposits: [{ id: 'd', date: '2026-01-01', amount: 36_500_000 }], savings: [] };
-    expect(postDue(old, '2026-12-29', 'vn')).toBe(old);
-    const income = { id: 'i', every: 'month' as const, day: 31, from: '2026-01-31', amount: 1000, name: 'salary' };
-    const paid = postDue({ ...old, incomes: [income] }, '2026-04-30', 'vn');
-    expect(paid.deposits.slice(1).map(d => d.date)).toEqual(['2026-02-28', '2026-03-31', '2026-04-30']);
-    expect(postDue(paid, '2026-04-30', 'vn')).toBe(paid);
-
-    const daily = { id: 'n', every: 'day' as const, day: 0, from: '2026-01-01', rate: 1 };
-    // the second day earns on the first day's interest too
-    expect(postDue({ ...old, interest: daily }, '2026-01-03', 'vn').deposits.slice(1).map(d => d.amount)).toEqual([1000, 1000]);
-    const weekly = { ...daily, every: 'week' as const, day: 1 }; // Mondays; 2026-01-01 is a Thursday
-    expect(postDue({ ...old, interest: weekly }, '2026-01-12', 'vn').deposits.slice(1).map(d => [d.date, d.amount])).toEqual([['2026-01-05', 4000], ['2026-01-12', 7001]]);
-    expect(postDue({ ...old, deposits: [], interest: daily }, '2026-01-03', 'vn').deposits).toEqual([]);
+  it('keeps the difference when a balance is typed, also on an account with old auto add rules', () => {
+    const old = { id: 'a', bankId: 'sg-dbs', name: 'x', savings: [], deposits: [{ id: 'auto-i-2026-01-31', date: '2026-01-31', amount: 100.1, kind: 'income' as const }], incomes: [{ id: 'i' }], interest: { id: 'r' } };
+    expect(balance(old)).toBe(100.1);
+    const next = updateBalance(old, 80.3, '2026-02-01', [{ amount: -0.2 }]);
+    expect(next.deposits.map(d => [d.kind, d.amount])).toEqual([['income', 100.1], ['adjust', -19.6]]);
+    expect(balance(next, [{ amount: -0.2 }])).toBe(80.3);
+    expect(updateBalance({ ...old, deposits: [] }, 0, '2026-02-01').deposits[0].amount).toBe(0);
   });
 
-  it('keeps the start of an unchanged rule only', () => {
-    const rule = { id: 'i', every: 'month' as const, day: 5, from: '2026-01-01', amount: 10 };
-    expect(keepFrom<typeof rule & { name?: string }>({ ...rule, from: '2026-05-01', name: undefined }, rule)).toBe(rule);
-    expect(keepFrom({ ...rule, from: '2026-05-01', amount: 11 }, rule).from).toBe('2026-05-01');
+  it('pays a matured saving back into the account once', () => {
+    const s = { id: 's', date: '2026-01-01', amount: 10_000, rate: 5, months: 6 };
+    const a = { id: 'a', bankId: 'sg-dbs', name: 'x', deposits: [{ id: 'd', date: '2026-01-01', amount: 10_000 }], savings: [s] };
+    const paid = closeMatured(a, 's', 'sg');
+    expect(paid.savings[0].closed).toEqual({ date: '2026-07-01', interest: 250 });
+    expect(balance(paid)).toBe(10_250);
+    expect(closeMatured(paid, 's', 'sg')).toEqual(paid);
   });
 
   it('searches without accents', () => {
@@ -101,12 +97,6 @@ it('adds the money stocks moved to the balance', () => {
   expect(balance(a, [{ amount: -50.2 }, { amount: 0.3 }])).toBe(50.2);
 });
 
-it('pays auto interest only on what stocks left in the account', () => {
-  const a = { id: 'a', bankId: 'dbs', name: 'x', savings: [], deposits: [{ id: '1', date: '2026-01-01', amount: 36500 }], interest: { id: 'r', every: 'day' as const, day: 0, rate: 1, from: '2026-01-02' } };
-  expect(postDue(a, '2026-01-03', 'sg').deposits[1].amount).toBe(1);
-  expect(postDue(a, '2026-01-03', 'sg', [{ date: '2026-01-02', amount: -18250 }]).deposits[1].amount).toBe(0.5);
-});
-
 it('takes only deducted savings out of the balance', () => {
   const old = { id: 'o', date: '2026-12-01', amount: 30, rate: 5, months: 6 }; // saved before noDeduct existed
   const outside = { ...old, id: 'n', amount: 50, noDeduct: true };
@@ -114,13 +104,6 @@ it('takes only deducted savings out of the balance', () => {
   expect(balance(a)).toBe(70);
   // closing still pays the money into the account
   expect(balance({ ...a, savings: [{ ...outside, closed: { date: '2026-12-29', interest: 1 } }] })).toBe(151);
-});
-
-it('finds the next pay date after today and after the start', () => {
-  const r = { id: 'r', every: 'month' as const, day: 31, from: '2026-01-01' };
-  expect(nextDue(r, '2026-04-30')).toBe('2026-05-31');
-  expect(nextDue(r, '2026-04-29')).toBe('2026-04-30'); // a short month pays on its last day
-  expect(nextDue({ ...r, every: 'day', from: '2026-05-10' }, '2026-05-01')).toBe('2026-05-11');
 });
 
 it('can close a saving without paying into the account', () => {

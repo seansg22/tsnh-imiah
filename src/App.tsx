@@ -16,7 +16,6 @@ import { FoodScreen } from './screens/Food/FoodScreen';
 import { DietScreen } from './screens/Gym/DietScreen';
 import { SoonScreen } from './screens/Gym/SoonScreen';
 import { WorkoutScreen } from './screens/Gym/WorkoutScreen';
-import { ExpenseScreen } from './screens/Finance/ExpenseScreen';
 import { BankScreen } from './screens/Finance/BankScreen';
 import { StockScreen } from './screens/Finance/StockScreen';
 import { RsuScreen } from './screens/Finance/RsuScreen';
@@ -65,7 +64,6 @@ function AppContent() {
     finance: <OverallScreen view="assets" />,
     financeIncome: <OverallScreen view="income" />,
     financeEvents: <OverallScreen view="events" />,
-    expense: <ExpenseScreen />,
     bank: <BankScreen />,
     stock: <StockScreen />,
     rsu: <RsuScreen />,

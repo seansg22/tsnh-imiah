@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
-import { CalendarClock, Gift, Info, Percent, PiggyBank, Receipt, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -9,13 +9,11 @@ import { BANKS } from '../../data/banks';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
-import { formatMoney, parseAmount } from '../../lib/financeBank';
-import { loadAndPost } from '../../lib/financePost';
-import { loadExpenses, type Category } from '../../lib/financeExpense';
+import { formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
+import { loadExpenses } from '../../lib/financeExpense';
 import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from '../../lib/financeStock';
 import { exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type MoneyEvent, type Rates } from '../../lib/financeOverall';
 import { BigInput, Chips, Logo } from './formParts';
-import { CATEGORY_ICONS } from './categoryIcons';
 
 type Shown = Currency | 'original'; // original: each amount in its own currency
 const CURRENCIES: [Currency, string][] = [['vnd', 'VND'], ['sgd', 'SGD'], ['usd', 'USD']];
@@ -28,8 +26,8 @@ const PARTS = [
   { key: 'stock', stroke: 'stroke-chart3', fill: 'bg-chart3' },
   { key: 'rsu', stroke: 'stroke-chart4', fill: 'bg-chart4' },
 ] as const;
-const SOURCES = ['salary', 'interest', 'savingInterest', 'vest', 'gain'] as const;
-const SOURCE_ICONS = { salary: Wallet, interest: Percent, savingInterest: PiggyBank, vest: Gift, gain: TrendingUp };
+const SOURCES = ['change', 'savingInterest', 'vest', 'gain'] as const;
+const SOURCE_ICONS = { change: ArrowLeftRight, savingInterest: PiggyBank, vest: Gift, gain: TrendingUp };
 const card = `rounded-2xl border border-peachLight bg-surface p-4 ${cardShadow}`;
 const heading = 'text-sm font-extrabold text-app-text';
 
@@ -102,18 +100,16 @@ function Help({ onClose }: { onClose: () => void }) {
   );
 }
 
-// expected income, laid out like Assets: the total, then one card per source with its records, then spending
-function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, onUnsold }: { perMonth: number; spentPerMonth: number; lines: Line[]; currency: Currency; original?: Rates; unsold: boolean; onUnsold: (v: boolean) => void }) {
+// income, laid out like Assets: the total, then one card per source with its records
+function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { perMonth: number; lines: Line[]; currency: Currency; original?: Rates; unsold: boolean; onUnsold: (v: boolean) => void }) {
   const { t, lang } = useLang();
   const [months, setMonths] = useState(1); // 1: per month, 12: per year
   const [help, setHelp] = useState(false);
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   const scaled = lines.map(l => ({ ...l, amount: l.amount * months }));
-  const net = (perMonth - spentPerMonth) * months;
-  // spending is taken off: in the original view its lines count as minus
-  const all = scaled.filter(l => l.part === 'spending' || SOURCES.some(p => p === l.part)).map(l => (l.part === 'spending' ? { ...l, amount: -l.amount } : l));
-  const totals = original && all.length ? originals(all, original) : [money(net, currency)];
-  const groups = [...SOURCES, 'spending' as const].map(part => ({ part, rows: scaled.filter(l => l.part === part) })).filter(g => g.rows.length > 0);
+  const all = scaled.filter(l => SOURCES.some(p => p === l.part));
+  const totals = original && all.length ? originals(all, original) : [money(perMonth * months, currency)];
+  const groups = SOURCES.map(part => ({ part, rows: scaled.filter(l => l.part === part) })).filter(g => g.rows.length > 0);
 
   return (
     <>
@@ -138,10 +134,8 @@ function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, on
 
       {groups.length === 0 && <EmptyState Icon={Wallet} title={t('overall.noIncome')} hint={t('overall.noIncomeHint')} />}
       {groups.map(({ part, rows }) => {
-        const spent = part === 'spending';
-        const Icon = spent ? Receipt : SOURCE_ICONS[part];
-        const sign = spent ? '-' : '';
-        const sum = spent ? spentPerMonth * months : rows.reduce((s, l) => s + l.amount, 0);
+        const Icon = SOURCE_ICONS[part];
+        const sum = rows.reduce((s, l) => s + l.amount, 0);
         const sums = original ? originals(rows, original) : [];
         // mixed currencies: one rough total, the rows keep their own
         const total = sums.length === 1 ? sums[0] : `${sums.length ? '≈ ' : ''}${money(sum, currency)}`;
@@ -150,18 +144,15 @@ function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, on
             <div className="flex items-center gap-2">
               <Icon size={16} className="shrink-0 text-peachDark" />
               <span className="min-w-0 flex-1 text-sm font-bold text-textMuted">{t(`overall.${part}`)}</span>
-              <span className={`text-sm font-extrabold tabular-nums ${spent || sum < 0 ? 'text-red-500' : 'text-app-text'}`}>{sign}{total}</span>
+              <span className={`text-sm font-extrabold tabular-nums ${sum < 0 ? 'text-red-500' : 'text-app-text'}`}>{total}</span>
             </div>
             <ul className="mt-2 border-t border-peachLight pt-1">
-              {rows.map(l => {
-                const CategoryIcon = spent ? CATEGORY_ICONS[l.name as Category] ?? Receipt : null;
-                return (
+              {rows.map(l => (
                   <li key={`${l.name}-${l.date}-${l.sold}-${l.bankId}-${l.currency}`} className="flex items-center gap-2 py-2 last:pb-0">
                     {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
-                    {CategoryIcon && <CategoryIcon size={16} className="shrink-0 text-peachDark" />}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        <span className="min-w-0 break-words text-xs font-bold text-app-text">{spent ? t(`expense.cat_${l.name as Category}`) : l.name}</span>
+                        <span className="min-w-0 break-words text-xs font-bold text-app-text">{l.name}</span>
                         {/* sold: a solid tag, still held: an outlined one */}
                         {l.sold !== undefined && (
                           <span className={`shrink-0 rounded-full border px-1.5 text-[10px] font-extrabold ${l.sold ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-textMuted/50 text-textMuted'}`}>
@@ -171,10 +162,9 @@ function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, on
                       </span>
                       {l.date && <span className="block text-[11px] text-textMuted">{t('overall.ends', { date: day(l.date) })}</span>}
                     </span>
-                    <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-app-text">{sign}{original ? originals([l], original) : money(l.amount, currency)}</span>
+                    <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
                   </li>
-                );
-              })}
+              ))}
             </ul>
           </section>
         );
@@ -185,9 +175,9 @@ function Income({ perMonth, spentPerMonth, lines, currency, original, unsold, on
 
 const today = () => dateValue(new Date().toISOString());
 
-// bank data (with what came due added), stocks and RSUs
+// bank data, stocks and RSUs
 function load() {
-  const accounts = loadAndPost();
+  const accounts = loadAccounts();
   return { accounts, lots: loadLots(), rsus: loadRsus(), expenses: loadExpenses() };
 }
 
@@ -323,7 +313,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
     if (days < 0 || (days === 0 && e.kind === 'saving')) return t('overall.matured');
     return days === 0 ? t('overall.today') : t('overall.inDays', { n: days });
   };
-  const title = (e: MoneyEvent) => t(e.kind === 'saving' ? 'overall.savingDue' : e.kind === 'salary' ? 'overall.salary' : e.kind === 'interest' ? 'overall.interest' : 'overall.vest');
+  const title = (e: MoneyEvent) => t(e.kind === 'saving' ? 'overall.savingDue' : 'overall.vest');
 
   return (
     <>
@@ -353,7 +343,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
           </>
         )}
 
-        {o && view === 'income' && <Income perMonth={o.perMonth} spentPerMonth={o.spentPerMonth} lines={o.lines} currency={currency} original={original} unsold={unsold} onUnsold={pickUnsold} />}
+        {o && view === 'income' && <Income perMonth={o.perMonth} lines={o.lines} currency={currency} original={original} unsold={unsold} onUnsold={pickUnsold} />}
 
         {o && view === 'events' && o.events.length === 0 && <EmptyState Icon={CalendarClock} title={t('overall.noEvents')} hint={t('overall.noEventsHint')} />}
         {/* one card per month, the events are already sorted by date */}
