@@ -58,7 +58,3 @@ export function fundsOf(entries: TrustEntry[]) {
     return { key, symbol, region, since, entries: list, units, cost, nav, navDate, value, profit, percent: cost ? (profit / cost) * 100 : 0, average: units ? cost / units : 0, sales, short };
   });
 }
-
-// market value on every day something was saved (buy, withdraw, price update), oldest first
-export const valueSeries = (entries: TrustEntry[]) =>
-  [...new Set(entries.map(e => e.date))].sort().map(date => ({ date, value: fundsOf(entries.filter(e => e.date <= date)).reduce((n, f) => n + f.value, 0) }));

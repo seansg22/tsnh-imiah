@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundsOf, parseUnits, valueSeries, type TrustEntry } from './financeTrust';
+import { fundsOf, parseUnits, type TrustEntry } from './financeTrust';
 import { tradesOf } from './financeStock';
 
 const e = (kind: TrustEntry['kind'], date: string, units: number, amount: number, accountId?: string): TrustEntry =>
@@ -25,10 +25,6 @@ describe('unit trust', () => {
   it('moves bank money only with an account', () => {
     const list = [...buys, e('sell', '2026-03-01', 50, 750, 'a'), e('nav', '2026-04-01', 0, 15)];
     expect(tradesOf(list, 'a').map(x => x.amount)).toEqual([-1000, 750]);
-  });
-
-  it('has one chart point per saved day', () => {
-    expect(valueSeries([...buys, e('nav', '2026-03-01', 0, 15)]).map(p => p.value)).toEqual([1000, 2800, 3000]);
   });
 
   it('parses units', () => {

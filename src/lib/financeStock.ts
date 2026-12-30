@@ -55,35 +55,59 @@ async function fetchBars(market: Market, symbol: string, key: string): Promise<P
     await wait(WAIT);
     res = await get();
   }
-  const data: { t: number; c: number }[] | undefined = res.ok ? (await res.json()).data : undefined;
-  if (!data?.length) throw new Error(`no price for ${symbol} (${res.status})`);
+  const body: { code?: number; data?: { t: number; c: number }[] } | undefined = res.ok ? await res.json() : undefined;
+  if (!body || body.code) throw new Error(`no price for ${symbol} (${res.status})`);
+  const data = body.data ?? []; // empty: the API does not have this stock
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE[market] }); // en-CA writes yyyy-MM-dd
   return data.map(bar => ({ date: day.format(bar.t), price: bar.c })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+type Saved = { at: number; bars: Price[] }; // no bars: the API has nothing for this stock
 const loading = new Map<string, Promise<Price[]>>();
+const kept = new Map<string, Saved>(); // in memory too: localStorage may be full
 
-// every daily close of one stock, kept in localStorage for 24 hours (removing the stock keeps it).
-// A failed refresh gives the old prices; with none saved it throws.
-function loadBars(market: Market, symbol: string, key: string): Promise<Price[]> {
+// the newer of the two copies (another tab writes localStorage)
+function readSaved(id: string): Saved | undefined {
+  let stored: Saved | undefined;
+  try { stored = JSON.parse(localStorage.getItem(id) ?? 'null') ?? undefined; } catch { /* bad or blocked */ }
+  const mine = kept.get(id);
+  return mine && !(stored && stored.at >= mine.at) ? mine : stored;
+}
+
+const isFresh = (saved: Saved | undefined) => !!saved && Date.now() - saved.at < 86_400_000;
+
+async function refresh(market: Market, symbol: string, key: string, id: string): Promise<Price[]> {
+  const saved = readSaved(id); // another tab may have just fetched it
+  if (isFresh(saved)) return saved!.bars;
+  const bars = await fetchBars(market, symbol, key);
+  const next = { at: Date.now(), bars: bars.length ? bars : saved?.bars ?? [] };
+  kept.set(id, next);
+  try { localStorage.setItem(id, JSON.stringify(next)); } catch { /* full: kept in memory only */ }
+  return next.bars;
+}
+
+// every daily close of one stock, kept for 24 hours (removing the stock keeps it).
+// A failed refresh gives the old prices; with none it throws.
+async function loadBars(market: Market, symbol: string, key: string): Promise<Price[]> {
   const id = `${CACHE}${market}:${symbol}`;
-  let saved: { at: number; bars: Price[] } | undefined;
-  try { saved = JSON.parse(localStorage.getItem(id) ?? 'null') ?? undefined; } catch { /* bad or blocked: fetch */ }
-  if (saved && Date.now() - saved.at < 86_400_000) return Promise.resolve(saved.bars);
-  let got = loading.get(id);
+  const saved = readSaved(id);
+  let got = isFresh(saved) ? Promise.resolve(saved!.bars) : loading.get(id);
   if (!got) {
-    got = fetchBars(market, symbol, key).then(bars => {
-      try { localStorage.setItem(id, JSON.stringify({ at: Date.now(), bars })); } catch { /* full: fetched again next load */ }
+    // one tab at a time asks for a stock, the others then read what it saved
+    const run = () => refresh(market, symbol, key, id);
+    got = (globalThis.navigator?.locks ? navigator.locks.request(id, run) : run()).then(bars => {
       loading.delete(id);
       return bars;
     }, error => {
       setTimeout(() => loading.delete(id), 60_000); // do not spend the quota retrying at once
-      if (saved) return saved.bars;
+      if (saved?.bars.length) return saved.bars;
       throw error;
     });
     loading.set(id, got);
   }
-  return got;
+  const bars = await got;
+  if (!bars.length) throw new Error(`no price for ${symbol}`);
+  return bars;
 }
 
 // without a key (tests, local dev). Stable: a symbol has the same price on a day on every load.

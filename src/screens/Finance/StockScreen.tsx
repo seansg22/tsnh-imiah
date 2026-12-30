@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { format, parseISO, subDays } from 'date-fns';
-import { ChevronDown, Circle, Plus, Search, Square, Trash2, TrendingUp } from 'lucide-react';
+import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Search, Trash2, TrendingUp } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -138,17 +138,17 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
     : !pick ? 'stock.needStock'
     : !input ? (mode === 'money' ? 'bank.needAmount' : 'stock.needShares')
     : !price ? 'stock.needPrice'
-    : !bank.account ? 'stock.needAccount'
-    : !paid ? 'stock.needSgd'
+    : !bank.account && !bank.outside ? 'stock.needAccount'
+    : !bank.outside && !paid ? 'stock.needSgd'
     : date > today() ? 'stock.badDate'
     : null;
 
   function save() {
     setTried(true);
-    if (!pick || !amount || !price || !bank.account || !paid || short || date > today()) return;
+    if (!pick || !amount || !price || (!bank.outside && (!bank.account || !paid)) || short || date > today()) return;
     // by money with the price untouched: no price saved, so it follows the price API
     const own = mode === 'shares' || typedPrice !== null;
-    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date, price: own ? price : undefined, accountId: bank.account.id, paid });
+    onSave({ id: crypto.randomUUID(), market: pick.market, symbol: pick.symbol, amount, date, price: own ? price : undefined, ...(bank.account && { accountId: bank.account.id, paid: paid || undefined }) });
   }
 
   return (
@@ -170,8 +170,8 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
         </label>
         {/* the other side of the sum, so a slip of a zero is easy to see */}
         {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
-        {pick && <AccountSelect {...bank} />}
-        {pick && pick.market !== 'hose' && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
+        {pick && <AccountSelect {...bank} allowOther />}
+        {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
     </FullPageForm>
@@ -262,91 +262,153 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   );
 }
 
-// one stock code: all its buys and sales
-function StockCard({ lots, onSell, onDelete }: { lots: Lot[]; onSell: (lot: Lot) => void; onDelete: (ids: string[]) => void }) {
-  const { t, lang } = useLang();
+// prices and results of one stock code, for its card and its detail page
+function useStock(lots: Lot[]) {
   const [prices, setPrices] = useState<Price[]>();
-  const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const { market, symbol } = lots[0];
   const first = lots.map(l => l.date).sort()[0];
   const end = today();
-  const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
   useEffect(() => {
-    // at least a month of line, even for a stock bought today
-    const monthAgo = format(subDays(parseISO(end), 30), 'yyyy-MM-dd');
-    getPrices(market, symbol, first < monthAgo ? first : monthAgo, end).then(setPrices, () => setFailed(true));
+    // older days to drag the chart back to. ponytail: 3 years, the API keeps about 4 (same cached call)
+    const past = format(subDays(parseISO(end), 3 * 365), 'yyyy-MM-dd');
+    getPrices(market, symbol, first < past ? first : past, end).then(setPrices, () => setFailed(true));
   }, [market, symbol, first, end]);
 
   const h = prices && historyOf(lots, prices);
-  const up = !h || h.profit >= 0;
-  const money = (n: number) => stockMoney(n, market);
-  const stat = (name: string, value: string) => (
-    <div>
-      <dt className="text-[11px] text-textMuted">{name}</dt>
-      <dd className="text-sm font-extrabold tabular-nums text-app-text">{value}</dd>
-    </div>
-  );
+  const now = prices?.[prices.length - 1].price ?? 0;
   // written like the money of the market, so 1.119 is never read as one share
   const count = (n: number) => n.toLocaleString(market === 'hose' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 4 });
+  return { market, symbol, prices, failed, h, now, count, money: (n: number) => stockMoney(n, market) };
+}
+
+const signedMoney = (n: number, text: string) => `${n < 0 ? '-' : '+'}${text}`;
+const Stat = ({ name, value, className = 'text-app-text' }: { name: string; value: string; className?: string }) => (
+  <div>
+    <dt className="text-[11px] text-textMuted">{name}</dt>
+    <dd className={`text-sm font-extrabold tabular-nums ${className}`}>{value}</dd>
+  </div>
+);
+
+// one card per stock code; a tap opens its detail page
+function StockCard({ lots, onOpen }: { lots: Lot[]; onOpen: () => void }) {
+  const { t, lang } = useLang();
+  const { symbol, prices, failed, h, now, count, money } = useStock(lots);
+  const up = !h || h.profit >= 0;
+  const day = (d: string) => parseISO(d).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const buys = h ? [...h.buys].sort((a, b) => b.date.localeCompare(a.date)) : [];
+  return (
+    <button type="button" onClick={onOpen} className={`block w-full bg-surface border border-peachLight rounded-2xl px-4 py-3 text-left ${cardShadow}`}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-sm font-extrabold text-app-text">{symbol}</span>
+        <ChevronRight size={18} aria-hidden className="shrink-0 text-textMuted" />
+      </span>
+      {failed && !prices && <p role="alert" className="mt-1 text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
+      {prices && h && (
+        <>
+          <div className="mt-2 flex flex-wrap items-start justify-between gap-x-3">
+            <div>
+              <p className="text-[11px] text-textMuted">{t('stock.worth').replace('{n}', count(h.held))}</p>
+              <p className="text-xl font-extrabold tabular-nums text-app-text">{money(h.held * now)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-textMuted">{t('stock.nowPrice')}</p>
+              <p className="text-xl font-extrabold tabular-nums text-app-text">{money(now)}</p>
+            </div>
+          </div>
+          <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
+            {signedMoney(h.profit, money(Math.abs(h.profit)))} ({up ? '+' : ''}{h.percent.toFixed(2)}%)
+          </p>
+          <BalanceChart title={t('stock.history')} points={prices.map(p => ({ date: p.date, value: p.price }))} marks={h.marks} stock format={money} />
+          {/* the newest few; all of them are on the detail page */}
+          <span className="mt-3 block text-[11px] leading-tight tabular-nums">
+            <span className="mb-1 block font-extrabold text-app-text">{t('stock.buys')}</span>
+            {buys.slice(0, 3).map(b => {
+              const rate = b.amount ? ((b.shares * now - b.amount) / b.amount) * 100 : 0;
+              return (
+                <span key={b.ids[0]} className="flex items-center justify-between gap-1 py-0.5">
+                  <span className="flex-1 text-textMuted">{day(b.date)}</span>
+                  <span className="font-extrabold text-app-text">{money(b.amount)}</span>
+                  <span className={`flex w-16 items-center justify-end gap-0.5 tabular-nums font-extrabold ${rate < 0 ? 'text-red-500' : 'text-peachDark'}`}>
+                    {Math.abs(rate) >= 0.005 && <>
+                      {Math.abs(rate).toFixed(2)}%
+                      {rate < 0 ? <ArrowDown size={14} strokeWidth={3} className="-translate-y-px" aria-label="-" /> : <ArrowUp size={14} strokeWidth={3} className="-translate-y-px" aria-label="+" />}
+                    </>}
+                  </span>
+                </span>
+              );
+            })}
+            {buys.length > 3 && <span className="block text-center text-textMuted">+{buys.length - 3}</span>}
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
+// the whole story of one stock code: totals, then every buy with its own numbers and actions
+function StockDetail({ lots, onClose, onSell, onDelete }: { lots: Lot[]; onClose: () => void; onSell: (lot: Lot) => void; onDelete: (ids: string[]) => void }) {
+  const { t, lang } = useLang();
+  const { symbol, prices, failed, h, now, count, money } = useStock(lots);
+  const day = (d: string) => parseISO(d).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const percent = (n: number) => `${n < 0 ? '' : '+'}${n.toFixed(2)}%`;
   // newest first
   const rows = h && [...h.buys].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
-      {/* tap for the numbers, the buys and their actions */}
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="block w-full text-left">
-      <p className="truncate text-sm font-extrabold text-app-text">{symbol}</p>
-      {failed && !prices && <p role="alert" className="mt-1 text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
-      {prices && h && (
-        <>
-          <p className="mt-2 text-[11px] text-textMuted">{t('stock.value')}</p>
-          <p className="text-2xl font-extrabold tabular-nums text-app-text">{money(h.held * prices[prices.length - 1].price)}</p>
-          <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
-            {up ? '+' : '-'}{money(Math.abs(h.profit))} ({up ? '+' : ''}{h.percent.toFixed(2)}%)
-          </p>
-          <BalanceChart title={t('stock.price')} points={prices.map(p => ({ date: p.date, value: p.price }))} marks={h.marks} avg={h.cost / h.held} format={money} />
-        </>
-      )}
-      </button>
-      {open && prices && h && rows && (
-        <div className="fade-in">
-          <div className="mt-1 flex justify-center gap-4 text-[11px] font-bold text-textMuted">
-            <span className="flex items-center gap-1"><Circle size={9} strokeWidth={3} className="text-app-text" />{t('stock.bought')}</span>
-            <span className="flex items-center gap-1"><Square size={9} fill="currentColor" className="text-app-text" />{t('stock.sold')}</span>
+    <FullPageForm title={symbol} onClose={onClose}>
+      {!prices && (failed ? <p role="alert" className="text-center text-xs font-bold text-textMuted">{t('stock.noPrices')}</p> : <Loading title={t('stock.loading')} />)}
+      {prices && h && rows && (
+        <div className="fade-in space-y-3">
+          <div className={heroCard}>
+            <p className="text-xs font-extrabold text-textMuted">{t('stock.worth').replace('{n}', count(h.held))}</p>
+            <p className="mt-1 break-words text-4xl font-extrabold tabular-nums text-app-text">{money(h.held * now)}</p>
+            <p className={heroPill(h.profit < 0)}>{signedMoney(h.profit, money(Math.abs(h.profit)))} ({percent(h.percent)})</p>
+            <BalanceChart title={t('stock.history')} points={prices.map(p => ({ date: p.date, value: p.price }))} marks={h.marks} stock format={money} />
           </div>
-          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-peachLight/50 px-3 py-2.5">
-            {stat(t('stock.shares'), count(h.held))}
-            {stat(t('stock.invested'), money(h.cost))}
-            {stat(t('stock.avgPrice'), money(h.cost / h.held))}
-            {stat(t('stock.nowPrice'), money(prices[prices.length - 1].price))}
+          <dl className={`grid grid-cols-2 gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+            <Stat name={t('stock.shares')} value={count(h.held)} />
+            <Stat name={t('stock.invested')} value={money(h.cost)} />
+            <Stat name={t('stock.avgPrice')} value={money(h.cost / h.held)} />
+            <Stat name={t('stock.nowPrice')} value={money(now)} />
           </dl>
-          <ul className="mt-2 divide-y divide-peachLight">
-            {rows.map(row => (
-              <li key={row.ids[0]}>
-                <div className="flex items-center gap-2.5 py-2">
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-xs font-extrabold text-app-text">{t('stock.bought')} {count(row.shares)}</span>
-                    <span className="block text-[11px] tabular-nums text-textMuted">{day(row.date)} · {money(row.price)}</span>
+          <h2 className="pt-2 text-sm font-extrabold text-app-text">{t('stock.buys')}</h2>
+          {rows.map(row => {
+            const value = row.shares * now;
+            const profit = value - row.amount;
+            const rate = row.amount ? (profit / row.amount) * 100 : 0;
+            return (
+              <div key={row.ids[0]} className={`rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-extrabold text-app-text">{day(row.date)}</span>
+                    <span className="block text-[11px] text-textMuted">{differenceInCalendarDays(new Date(), parseISO(row.date))} {t('stock.daysHeld')}</span>
                   </span>
-                  <span className="text-xs font-extrabold tabular-nums text-app-text">{money(row.shares * row.price)}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${profit < 0 ? 'bg-red-500 text-white' : 'bg-peachDark text-pageBottom'}`}>{percent(rate)}</span>
                 </div>
-                  <div className="flex justify-end gap-2 pb-2">
-                    <button onClick={() => onDelete(row.ids)} className="flex h-8 items-center gap-1.5 rounded-full border border-peachLight px-3 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
-                      <Trash2 size={13} />
-                      {t('eat.delete')}
-                    </button>
-                    <button onClick={() => onSell(row.open)} className="h-8 rounded-full bg-peachDark px-5 text-[11px] font-extrabold text-pageBottom active:scale-95 transition-transform">
-                      {t('stock.sell')}
-                    </button>
-                  </div>
-              </li>
-            ))}
-          </ul>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-peachLight/50 px-3 py-2.5">
+                  <Stat name={t('stock.shares')} value={count(row.shares)} />
+                  <Stat name={t('stock.buyPrice')} value={money(row.price)} />
+                  <Stat name={t('stock.invested')} value={money(row.amount)} />
+                  <Stat name={t('stock.value')} value={money(value)} />
+                  <Stat name={t('trust.profit')} value={signedMoney(profit, money(Math.abs(profit)))} className={profit < 0 ? 'text-red-500' : 'text-peachDark'} />
+                </dl>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button onClick={() => onDelete(row.ids)} className="flex h-8 items-center gap-1.5 rounded-full border border-peachLight px-3 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
+                    <Trash2 size={13} />
+                    {t('eat.delete')}
+                  </button>
+                  <button onClick={() => onSell(row.open)} className="h-8 rounded-full bg-peachDark px-5 text-[11px] font-extrabold text-pageBottom active:scale-95 transition-transform">
+                    {t('stock.sell')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
-    </div>
+    </FullPageForm>
   );
 }
 
@@ -394,6 +456,7 @@ export function StockScreen() {
   const [form, setForm] = useSavedForm<string>('stock.form'); // 'buy', or the id of the lot being sold
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [filter, setFilter] = useState<Market | 'all'>('all');
+  const [detail, setDetail] = useState(''); // the code whose detail page is open
 
   // a cloud sync may change the saved data while this page is open
   useEffect(() => {
@@ -453,13 +516,17 @@ export function StockScreen() {
           return (
             <section key={m.key} className="mt-5">
               <h2 className="mb-2 text-xs font-extrabold text-textMuted">{m.name}</h2>
-              <div className="flex flex-col gap-2">
-                {group.map(g => <StockCard key={g[0].symbol} lots={g} onSell={l => setForm(l.id)} onDelete={setDeleteIds} />)}
+              <div className="flex flex-col gap-4">
+                {group.map(g => <StockCard key={g[0].symbol} lots={g} onOpen={() => setDetail(`${m.key}:${g[0].symbol}`)} />)}
               </div>
             </section>
           );
         })}
       </div>
+      {/* before the sell form, so the form opens on top of it. Closes by itself once all is sold */}
+      {sorted.filter(g => `${g[0].market}:${g[0].symbol}` === detail).map(g => (
+        <StockDetail key={detail} lots={g} onClose={() => setDetail('')} onSell={l => setForm(l.id)} onDelete={setDeleteIds} />
+      ))}
       {deleteIds && (
         <ConfirmDialog
           onConfirm={() => { update(list => list.filter(x => !deleteIds.includes(x.id))); setDeleteIds(null); }}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChartLine, Plus } from 'lucide-react';
+import { ChartLine, ChevronDown, Plus } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
@@ -10,10 +10,9 @@ import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { formatMoney, parseAmount } from '../../lib/financeBank';
-import { fundsOf, loadTrusts, parseUnits, TRUST_KEY, valueSeries, type TrustEntry } from '../../lib/financeTrust';
+import { fundsOf, loadTrusts, parseUnits, TRUST_KEY, type TrustEntry } from '../../lib/financeTrust';
 import type { Region } from '../../data/banks';
 import { AccountSelect } from './AccountSelect';
-import { BalanceChart } from './BalanceChart';
 import { useAccount } from './useAccount';
 import { BigInput, Chips, label, Result } from './formParts';
 import { heroCard, heroPill } from './heroStyle';
@@ -184,15 +183,17 @@ const Stat = ({ name, value, className = 'text-app-text' }: { name: string; valu
   </span>
 );
 
-function FundCard({ fund, onNav, onWithdraw }: { fund: Fund; onNav: () => void; onWithdraw: () => void }) {
+function FundCard({ fund, open, onToggle, onNav, onWithdraw }: { fund: Fund; open: boolean; onToggle: () => void; onNav: () => void; onWithdraw: () => void }) {
   const { t } = useLang();
-  const [open, setOpen] = useState(false);
   const { region, units, value, profit } = fund;
   return (
     <div className={`bg-surface border border-peachLight rounded-2xl px-4 py-3 ${cardShadow}`}>
       {/* tap the card for its actions */}
-      <button aria-expanded={open} onClick={() => setOpen(o => !o)} className="block w-full text-left">
-      <span className="mb-1 block break-words text-sm font-extrabold text-app-text">{fund.symbol}</span>
+      <button aria-expanded={open} onClick={onToggle} className="block w-full text-left">
+      <span className="mb-1 flex items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-sm font-extrabold text-app-text">{fund.symbol}</span>
+        <ChevronDown size={18} aria-hidden className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </span>
       <span className="grid grid-cols-2 gap-x-4">
         <Stat name={t('trust.value')} value={money(value, region)} />
         <Stat name={t('trust.profit')} value={signed(profit, money(Math.abs(profit), region))} className={tone(profit)} />
@@ -202,7 +203,6 @@ function FundCard({ fund, onNav, onWithdraw }: { fund: Fund; onNav: () => void; 
         <Stat name={t('trust.average')} value={navMoney(fund.average, region)} />
       </span>
       </button>
-      <BalanceChart title={t('trust.value')} points={valueSeries(fund.entries)} format={n => money(n, region)} />
       {open && <div className="fade-in mt-2 flex gap-2">
         <button disabled={!units} onClick={onNav} className={outlineBtn}>{t('trust.updateRate')}</button>
         <button disabled={!units} onClick={onWithdraw} className={outlineBtn}>{t('trust.withdraw')}</button>
@@ -215,6 +215,8 @@ export function TrustScreen() {
   const { t } = useLang();
   const [entries, setEntries] = useState(loadTrusts);
   const [form, setForm] = useSavedForm<{ type: 'add' | 'nav' | 'withdraw'; key?: string }>('trust.form');
+
+  const [openKey, setOpenKey] = useState<string | null>(null); // one card shows its buttons at a time
 
   // a cloud sync may change the saved data while this page is open
   useEffect(() => {
@@ -266,12 +268,11 @@ export function TrustScreen() {
                   {signed(value - cost, money(Math.abs(value - cost), region))} ({signed(value - cost, Math.abs(((value - cost) / cost) * 100).toFixed(2))}%)
                 </p>
               )}
-              <BalanceChart title={t('trust.value')} points={valueSeries(entries.filter(e => e.region === region))} format={n => money(n, region)} />
             </div>
           ))}
           {funds.length > 0 && <h2 className="mt-2 text-sm font-extrabold text-app-text">{t('trust.holding')}</h2>}
           {funds.map(f => (
-            <FundCard key={f.key} fund={f} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />
+            <FundCard key={f.key} fund={f} open={openKey === f.key} onToggle={() => setOpenKey(k => (k === f.key ? null : f.key))} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />
           ))}
         </div>
       </div>

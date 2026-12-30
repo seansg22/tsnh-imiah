@@ -21,7 +21,7 @@ export function useAccount(market: Market | 'any' | undefined, pickOnly = true, 
     return [{ id: a.id, bankId: bank.id, bank, region, name: a.name || bank.name, left: balance(a, trades) }];
   }) : [];
   // the only one is picked already, when pickOnly
-  const account = accounts.find(a => a.id === chosen) ?? (pickOnly && accounts.length === 1 ? accounts[0] : undefined);
+  const account = accounts.find(a => a.id === chosen) ?? (pickOnly && chosen !== OTHER && accounts.length === 1 ? accounts[0] : undefined);
   const region = wanted ?? account?.region ?? 'sg';
   return { any: market === 'any', region, accounts, account, setChosen, outside: chosen === OTHER } as const;
 }

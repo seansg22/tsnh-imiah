@@ -162,4 +162,33 @@ describe('getPrices with a key', () => {
     expect(fetch).toHaveBeenCalledTimes(7);
     expect(await all).toHaveLength(6);
   });
+
+  it('does not ask again when the storage is full, the stock has no data or another tab is asking', async () => {
+    vi.stubEnv('VITE_ITICK_API_KEY', 'k');
+    const store = new Map<string, string>();
+    const setItem = vi.fn((k: string, v: string) => { store.set(k, v); });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem });
+    const answer = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) });
+    const fetch = vi.fn().mockResolvedValue(answer([{ t: Date.parse('2027-01-04T17:00:00Z'), c: 1 }]));
+    vi.stubGlobal('fetch', fetch);
+    // the browser's lock: one at a time per name
+    let held = Promise.resolve<unknown>(undefined);
+    vi.stubGlobal('navigator', { locks: { request: (_: string, run: () => Promise<unknown>) => (held = held.then(run, run)) } });
+    const open = async () => { vi.resetModules(); return import('./financeStock'); };
+    const ask = (tab: { getPrices: typeof getPrices }, symbol: string) => tab.getPrices('hose', symbol, '2027-01-05', '2027-01-05');
+
+    const [one, two] = [await open(), await open()];
+    await Promise.all([ask(one, 'TAB'), ask(two, 'TAB')]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    setItem.mockImplementationOnce(() => { throw new Error('full'); });
+    await ask(one, 'FULL');
+    await ask(one, 'FULL');
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    fetch.mockResolvedValue(answer(null));
+    await expect(ask(one, 'NONE')).rejects.toThrow('no price');
+    await expect(ask(await open(), 'NONE')).rejects.toThrow('no price'); // after a reload
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
 });

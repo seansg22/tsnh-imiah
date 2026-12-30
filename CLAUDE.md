@@ -86,10 +86,10 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 - VN HOSE, Nasdaq and NYSE; symbols in `src/data/stocks.json`. Buy and sell by shares or by money. A part sale splits the buy (`sellLot`).
 - Every buy and sell picks a bank account (VN for HOSE, Singapore for US stocks, where the SGD amount is typed). The money is not written into the account: it is read from the lots (`tradesOf`).
-- The sell form never pre-picks an account, and offers Other (money kept outside the app, no `accountId`; same for RSU).
-- One card per code still held. Value, profit and the buy list count only shares still held (`historyOf`); the chart also marks sales.
+- Buy and sell forms offer Other (money from or kept outside the app, no `accountId` and no `paid` / `received`; sell is the same for RSU). The sell form never pre-picks an account.
+- One card per code still held; a tap opens its detail page (`StockDetail`): totals, then each buy with its numbers, Delete and Sell. The price chart shows 30 days and is dragged sideways for older ones (up to 3 years). Value, profit and the buy list count only shares still held (`historyOf`); the chart also marks sales.
 - Daily prices come from iTick (`getPrices`, `api-free.itick.org`, key `VITE_ITICK_API_KEY`); without a key they are mocked.
-- The free plan allows 5 calls a minute, so each stock is cached for 24 hours in `localStorage` (`view:price:*`, not synced, kept when the stock is removed). Calls line up (the 6th waits 70 seconds, a 429 is retried); a failed refresh keeps the old prices.
+- The free plan allows 5 calls a minute, so each stock is cached for 24 hours in `localStorage` (`view:price:*`, not synced, kept when the stock is removed). "No data" is cached too, and a `navigator.locks` lock stops two tabs fetching the same stock. Calls line up (the 6th waits 70 seconds, a 429 is retried); a failed refresh keeps the old prices.
 - `prefetchPrices` (in `App.tsx`) fetches every held stock when the app opens, on any page. A page still waiting shows `Loading` (`src/components/shared/Loading.tsx`).
 
 ### RSU (`mom-rsu`, logic in `financeStock.ts`)
@@ -111,8 +111,8 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - `accountId` is set only when the money moves in a bank account (read by `tradesOf`). `region` is the currency.
 - No history list or delete on the page (not wanted). Every change is still logged.
 - The user types the profit or loss in % (one `nav` per day, saved as the unit price that gives it: average cost x (1 + rate)); a buy or withdraw also sets the latest price.
-- Value line charts (`valueSeries`) per card and per currency. Every Finance line chart is `BalanceChart`.
 - Overall shows funds as their own part: `trust` in assets (`chart5`), `trustGain` in income (withdraw profit of the last 12 months; unsold too when ticked).
+- No line charts on the Unit Trust page (not wanted). Every other Finance line chart is `BalanceChart`.
 
 - Unit Trust, RSU and Stocks start with a hero total card (`heroCard`, `heroPill` in `heroStyle.ts`). Unit Trust: one total per currency. Stocks: one VND total with a value chart (`stocksInVnd`), not affected by the filter.
 
