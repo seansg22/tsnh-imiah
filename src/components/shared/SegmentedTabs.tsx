@@ -1,4 +1,4 @@
-// one row of equal tabs; a white pill slides to the selected one
+// one row of equal tabs; a pill slides to the selected one
 export function SegmentedTabs<T extends string>({ options, value, onChange, className = '' }: {
   options: { key: T; label: string }[];
   value: T;
@@ -7,10 +7,10 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, clas
 }) {
   const index = Math.max(0, options.findIndex(o => o.key === value));
   return (
-    <div className={`relative flex rounded-full bg-[#EAD8C8] p-1 ${className}`}>
+    <div className={`relative flex rounded-full bg-track p-1 ${className}`}>
       <span
         aria-hidden
-        className="absolute bottom-1 left-1 top-1 rounded-full bg-white shadow-md transition-transform duration-300 ease-out"
+        className="absolute bottom-1 left-1 top-1 rounded-full bg-surface shadow-md transition-transform duration-300 ease-out"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {options.map(o => (

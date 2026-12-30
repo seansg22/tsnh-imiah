@@ -1,8 +1,9 @@
 import { useReducer, useEffect, type ReactNode } from 'react';
-import type { AppState, AppAction, BabyProfile, Page } from '../types';
+import type { AppState, AppAction, BabyProfile } from '../types';
 import { AppContext } from './appStateContext';
 import { DEFAULT_EDD } from '../constants/babyDefaults';
 import { APPLIED_EVENT } from '../lib/cloudSync';
+import { pageOf } from '../lib/pageIds';
 
 const initialState: AppState = {
   babyProfile: null,
@@ -96,7 +97,7 @@ function loadState(): AppState {
     const food = localStorage.getItem('baby-day:food-entries');
     const sleep = localStorage.getItem('baby-day:sleep-entries');
     const knowledgeBase = localStorage.getItem('baby-day:knowledge-base');
-    const savedPage = localStorage.getItem('baby-day:current-page') as Page | null;
+    const savedPage = localStorage.getItem('baby-day:current-page');
     const babyProfile = profile
       ? { ...defaultProfile, ...(JSON.parse(profile) as BabyProfile) }
       : defaultProfile;
@@ -109,7 +110,7 @@ function loadState(): AppState {
       foodEntries: food ? (JSON.parse(food) as import('../types').FoodEntry[]) : [],
       sleepEntries: sleep ? (JSON.parse(sleep) as import('../types').SleepEntry[]) : [],
       knowledgeBase: knowledgeBase ? (JSON.parse(knowledgeBase) as import('../types').KnowledgeEntry[]) : [],
-      currentPage: savedPage && babyProfile ? savedPage : (babyProfile ? 'today' : 'onboarding'),
+      currentPage: savedPage && babyProfile ? pageOf(savedPage) : (babyProfile ? 'today' : 'onboarding'),
     };
   } catch {
     return { ...initialState, babyProfile: defaultProfile };

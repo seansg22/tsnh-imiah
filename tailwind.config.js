@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // colors are CSS variables (src/index.css) so the Dad sub app can swap the palette
+        // colors are CSS variables (src/index.css) so the Gym sub app can swap the palette
         cream: 'rgb(var(--c-cream) / <alpha-value>)',
         peach: 'rgb(var(--c-peach) / <alpha-value>)',
         peachLight: 'rgb(var(--c-peachLight) / <alpha-value>)',
@@ -17,6 +17,7 @@ export default {
         warm: 'rgb(var(--c-warm) / <alpha-value>)',
         'app-text': 'rgb(var(--c-appText) / <alpha-value>)',
         textMuted: 'rgb(var(--c-textMuted) / <alpha-value>)',
+        track: 'rgb(var(--c-track) / <alpha-value>)',
         chart1: 'rgb(var(--c-chart1) / <alpha-value>)',
         chart2: 'rgb(var(--c-chart2) / <alpha-value>)',
         chart3: 'rgb(var(--c-chart3) / <alpha-value>)',

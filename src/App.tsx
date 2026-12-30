@@ -13,14 +13,14 @@ import { GrowthScreen } from './screens/Growth/GrowthScreen';
 import { AIScreen } from './screens/AI/AIScreen';
 import { DiaryScreen } from './screens/Diary/DiaryScreen';
 import { FoodScreen } from './screens/Food/FoodScreen';
-import { DietScreen } from './screens/Dad/DietScreen';
-import { SoonScreen } from './screens/Dad/SoonScreen';
-import { WorkoutScreen } from './screens/Dad/WorkoutScreen';
-import { ExpenseScreen } from './screens/Mom/ExpenseScreen';
-import { BankScreen } from './screens/Mom/BankScreen';
-import { StockScreen } from './screens/Mom/StockScreen';
-import { RsuScreen } from './screens/Mom/RsuScreen';
-import { OverallScreen } from './screens/Mom/OverallScreen';
+import { DietScreen } from './screens/Gym/DietScreen';
+import { SoonScreen } from './screens/Gym/SoonScreen';
+import { WorkoutScreen } from './screens/Gym/WorkoutScreen';
+import { ExpenseScreen } from './screens/Finance/ExpenseScreen';
+import { BankScreen } from './screens/Finance/BankScreen';
+import { StockScreen } from './screens/Finance/StockScreen';
+import { RsuScreen } from './screens/Finance/RsuScreen';
+import { OverallScreen } from './screens/Finance/OverallScreen';
 import { OverdueBanner } from './components/banners/OverdueBanner';
 import { FoodDiaryBanner } from './components/banners/FoodDiaryBanner';
 import { ProfileUpdateBanner } from './components/banners/ProfileUpdateBanner';
@@ -62,14 +62,14 @@ function AppContent() {
     milestones: <MilestonesScreen />,
     insights: <InsightsScreen />,
     food: <FoodScreen />,
-    mom: <OverallScreen view="assets" />,
-    momIncome: <OverallScreen view="income" />,
-    momEvents: <OverallScreen view="events" />,
+    finance: <OverallScreen view="assets" />,
+    financeIncome: <OverallScreen view="income" />,
+    financeEvents: <OverallScreen view="events" />,
     expense: <ExpenseScreen />,
     bank: <BankScreen />,
     stock: <StockScreen />,
     rsu: <RsuScreen />,
-    new: <SoonScreen title="nav.dadOverall" />,
+    gym: <SoonScreen title="nav.overall" />,
     diet: <DietScreen />,
     workout: <WorkoutScreen />,
     growth: <GrowthScreen />,

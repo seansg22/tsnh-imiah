@@ -55,7 +55,7 @@ export function WheelPicker({ options, value, onChange, unit, required }: Props)
       {/* soft display */}
       <div
         className="flex-1 min-w-0 flex items-center gap-1 rounded-lg px-1.5"
-        style={{ background: '#FFF8F2', border: '1px solid #FFE3CC' }}
+        style={{ background: 'rgb(var(--c-cream))', border: '1px solid rgb(var(--c-peachLight))' }}
       >
         <input
           type="number"
@@ -65,24 +65,24 @@ export function WheelPicker({ options, value, onChange, unit, required }: Props)
           onChange={e => handleType(e.target.value)}
           onBlur={() => setTyping(null)}
           className="w-full min-w-0 bg-transparent py-1.5 text-center text-sm font-bold tabular-nums outline-none placeholder:text-textMuted/40"
-          style={{ color: '#3D2B1F' }}
+          style={{ color: 'rgb(var(--c-appText))' }}
         />
-        {unit && <span className="text-xs shrink-0" style={{ color: '#9B7B6E' }}>{unit}</span>}
+        {unit && <span className="text-xs shrink-0" style={{ color: 'rgb(var(--c-textMuted))' }}>{unit}</span>}
       </div>
 
       {/* LED, lights up while the roller moves */}
       <span
         className="shrink-0 w-1.5 h-1.5 rounded-full transition-all"
         style={{
-          background: dragging ? '#E8875A' : '#FFE3CC',
-          boxShadow: dragging ? '0 0 6px 2px rgba(255,171,118,.9)' : 'none',
+          background: dragging ? 'rgb(var(--c-peachDark))' : 'rgb(var(--c-peachLight))',
+          boxShadow: dragging ? '0 0 6px 2px rgb(var(--c-peach)/0.9)' : 'none',
         }}
       />
 
       {/* roller slot */}
       <div
         className="shrink-0 rounded-lg p-0.5"
-        style={{ background: '#F5E6D3', border: '1px solid #FFE3CC', boxShadow: 'inset 0 2px 4px rgba(155,123,110,.2), 0 1px 0 #fff' }}
+        style={{ background: 'rgb(var(--c-warm))', border: '1px solid rgb(var(--c-peachLight))', boxShadow: 'inset 0 2px 4px rgb(var(--c-shadow)/0.2), 0 1px 0 rgb(var(--c-surface))' }}
       >
         <button
           type="button"
@@ -107,14 +107,14 @@ export function WheelPicker({ options, value, onChange, unit, required }: Props)
           className="block w-7 h-7 rounded-md cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-peachDark"
           style={{
             touchAction: 'none',
-            backgroundColor: '#FFCBA8',
+            backgroundColor: 'rgb(var(--c-peachSoft))',
             // top layer: round metal shading, bottom layer: engraved ridges that slide with the drag
             backgroundImage: [
-              'linear-gradient(to bottom, rgba(150,70,30,.28) 0%, rgba(255,255,255,.5) 28%, rgba(255,255,255,.1) 50%, rgba(150,70,30,.1) 78%, rgba(150,70,30,.3) 100%)',
-              `repeating-linear-gradient(to bottom, rgba(150,70,30,.18) 0 2px, rgba(255,255,255,.4) 2px 3px, transparent 3px ${RIDGE_PX}px)`,
+              'linear-gradient(to bottom, rgb(var(--c-navShadow)/0.28) 0%, rgb(var(--c-gloss)/0.5) 28%, rgb(var(--c-gloss)/0.1) 50%, rgb(var(--c-navShadow)/0.1) 78%, rgb(var(--c-navShadow)/0.3) 100%)',
+              `repeating-linear-gradient(to bottom, rgb(var(--c-navShadow)/0.18) 0 2px, rgb(var(--c-gloss)/0.4) 2px 3px, transparent 3px ${RIDGE_PX}px)`,
             ].join(', '),
             backgroundPosition: `0 0, 0 ${roll}px`,
-            boxShadow: 'inset 2px 0 2px rgba(150,70,30,.15), inset -2px 0 2px rgba(150,70,30,.15)',
+            boxShadow: 'inset 2px 0 2px rgb(var(--c-navShadow)/0.15), inset -2px 0 2px rgb(var(--c-navShadow)/0.15)',
           }}
         />
       </div>

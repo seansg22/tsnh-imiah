@@ -10,10 +10,10 @@ Never use emoji (e.g. 🎉) for icons in UI copy or anywhere else. Always use an
 
 ## Before every commit
 
-Do not build after each code change. Only when committing, run lint fix then build and make sure there are no errors:
+Do not build after each code change. Only when committing, run lint fix, tests and build and make sure there are no errors (the pre-commit hook runs only tests and build):
 
 ```
-pnpm lint --fix && pnpm build
+pnpm lint --fix && pnpm test && pnpm build
 ```
 
 `pnpm lint --fix` auto-fixes style issues. `pnpm build` runs `tsc -b && vite build` — catches type errors and unused variables that `tsc --noEmit` misses.
@@ -36,47 +36,104 @@ Users already have data in `localStorage`. When a feature changes the shape of s
 
 ## Page header
 
-Every page, in the IMIAH app and the Dad and Mom sub apps, uses the same header. Do not add an icon next to the title.
+Every page, in the IMIAH app and the Gym and Finance sub apps, uses the same header. Do not add an icon next to the title.
 
 - Root div: `fade-in` class and `px-4 pt-6` padding.
 - Title: `<h1 className="text-2xl font-extrabold text-app-text">`.
 - Subtitle (optional): `<p className="text-sm text-textMuted mt-1">`.
 
+## Empty states
+
+Every empty page, list or search result shows `EmptyState` (`src/components/shared/EmptyState.tsx`), never a blank area.
+
 ## Sub app theme colors
 
 `AppShell` sets `data-theme` on `<html>` (so popups portaled to `<body>` get it too). A theme only changes colors, not the component design. The palettes are the CSS variables in `src/index.css`, and `tailwind.config.js` colors read them. The main app keeps the default peach and cream palette.
 
-- **Dad (`data-theme="gym"`):** dark purple. Near-black navy background, magenta to violet gradient, violet accent. Active tab: the default soft pill.
-- **Mom (`data-theme="finance"`):** black and lime. Black background with a dark green glow at the top, lime accent. Active tab: solid lime pill with dark text.
+- **Gym (`data-theme="gym"`):** dark purple. Near-black navy background, magenta to violet gradient, violet accent. Active tab: the default soft pill.
+- **Finance (`data-theme="finance"`):** black and lime. Black background with a dark green glow at the top, lime accent. Active tab: solid lime pill with dark text.
 
 Rules for both:
 
 - Use theme color classes (`bg-surface`, `text-app-text`, `text-textMuted`, `peachDark`, `peachLight`, ...). The `peach*` names are accent roles, not the actual color.
-- Never hardcode hex or `rgba()` in Dad pages, Mom pages or shared components.
+- Never hardcode hex or `rgba()` in Gym pages, Finance pages or shared components (artwork such as `PoopIcon` is fine).
 - Never use `bg-white` for cards (use `bg-surface`), or the theme cannot change them.
-- On a solid lime fill (`bg-peach`, `bg-peachDark`) in Mom pages, use dark text (`text-pageBottom`), not white, which is unreadable on lime.
+- On a solid lime fill (`bg-peach`, `bg-peachDark`) in Finance pages, use dark text (`text-pageBottom`), not white, which is unreadable on lime.
 - For a colored shadow use `rgb(var(--c-peachDark)/0.3)`.
 - When a theme's colors change, update its line above too.
 
-## Mom sub app
+## Finance sub app
 
-The Mom pages (`mom`, `momIncome`, `momEvents` = Overall, `expense`, `bank`, `stock`, `rsu`) are a finance sub app, listed in `isMomPage` (`src/lib/momPage.ts`). Its bottom bar in `BottomNav` has 4 columns: Apps (a menu to switch app: IMIAH, Mom, Dad; `appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Expense and a Wallet dropdown (`walletOptions`: Banks, Stocks, RSU). Colors: see `Sub app theme colors` above. Bank (`src/screens/Mom/BankScreen.tsx`) holds bank accounts with three actions, Deposit, Transfer (to another account, or to Other outside the app, which only takes the money out; with a VND-per-SGD rate between regions; saved as a minus and a plus `transfer` deposit) and Move to saving (rate, period, split into equal parts, taken from the account balance unless "Deduct from account" is set to No (`noDeduct`; closing it still pays into the account); a saving can be closed early with the interest received, and "Add to account" set to No keeps that money out of the balance (`closed.noCredit`)), saved in `localStorage` key `mom-bank-accounts` (logic in `src/lib/momBank.ts`, bank list in `src/data/banks.ts`, logos in `public/banks/`); the `Changing saved data` rules apply. Auto add (`incomes`: monthly fixed income; `interest`: account rate paid daily, weekly or monthly) is added to `deposits` by `postDue` when the Bank page is opened, including missed dates. The account history is hidden in the UI only (`SHOW_HISTORY = false` in `BankScreen.tsx`): keep it working, so every new action that moves money must still be saved and added to the history list. Stocks (`src/screens/Mom/StockScreen.tsx`) buys VN HOSE, Nasdaq and NYSE stocks by shares or by money (buy price pre-filled, editable), sells all or part of a buy the same two ways (a part sale splits the buy, `sellLot`); every buy and sell picks a bank account (VN for HOSE, Singapore for US stocks, where the SGD amount is typed), and the money moved is read from the lots (`tradesOf`) into the account balance and history, saved in `localStorage` key `mom-stocks` (logic in `src/lib/momStock.ts`, symbol list in `src/data/stocks.json`); the page shows one card per stock code still held, grouped by exchange with a filter; value, profit and the buy list count only shares still held (`historyOf`), the chart also marks sales; the sell form never pre-picks an account and also offers Other (money kept outside the app, no `accountId`; same for RSU); daily prices are mocked in `getPrices` until the real API is given. The `Changing saved data` rules apply. RSU (`src/screens/Mom/RsuScreen.tsx`) holds company shares (always SE on NYSE, in USD, `COMPANY`; no stock picker), one entry per vest date (shares after tax, vest date, price on that day; a new entry cannot be in the future, `price` not set means the API price, `vestPriceOf`); it vests by date on its own (no user action), prices come from the same `getPrices` as Stocks; locked until that date, then pooled per stock into one card and sold by number of shares, oldest vest first (`sellRsus`), into a Singapore (US) or VN (HOSE) account like Stocks; one history list below shows vests (full count, `rsuHistory`) and sales, deleting a sale returns its shares, a vest with sold parts cannot be edited or deleted; saved in `localStorage` key `mom-rsu` (logic in `src/lib/momStock.ts`; `loadHoldings` gives Bank both lots and RSUs). Overall (`src/screens/Mom/OverallScreen.tsx`, math in `src/lib/momOverall.ts`) is the dashboard, split by its `view` prop into 3 pages: total assets (bank balance, open savings principal, held stocks and vested RSU at today's price; unvested RSU shown apart), a donut of those four (colors `chart1`-`chart4`), expected income per month and year (fixed income, account and saving interest, plus sales of the last 12 months: stock profit (losses subtract) and RSU sale money; the `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price; a year is 12 months of each, except a saving counts only its own period, up to 12 months, with no renewal assumed; a month is always the year / 12) spending by category, taken off the income total (average month since the first expense, at most 12 months) and the events of the next 12 months. It shows VND, SGD, USD or Original (each amount in its own currency) (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`). It posts due income like Bank (`src/lib/momPost.ts`). Expense (`src/screens/Mom/ExpenseScreen.tsx`) adds, edits and deletes expenses (date, bank account, category, amount in the account's currency), saved in `localStorage` key `mom-expenses` (logic in `src/lib/momExpense.ts`); the money is not written into the account, it is read through `tradesOf` (`loadHoldings` includes expenses) into the balance and history. Plan: Bank also holds cards; Overall subtracts card debt.
+The sub apps were called Mom and Dad before. Saved strings keep the old names (`localStorage` keys `mom-*` and `dad-*`) because users already have data: never rename them. Old saved page ids are converted by `pageOf` (`src/lib/pageIds.ts`).
 
-### Mom history log
+- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `expense`, `bank`, `stock`, `rsu`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
+- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Expense, a Wallet dropdown (`walletOptions`: Banks, Stocks, RSU).
+- **Colors:** see `Sub app theme colors` above.
+- The `Changing saved data` rules apply to every page here.
+- **Plan:** Bank also holds cards; Overall subtracts card debt.
 
-Every change to Mom saved data must be logged. This applies to every future Mom feature.
+### Bank (`mom-bank-accounts`, `financeBank.ts`)
+
+- Actions: Deposit, Transfer, Move to saving. Bank list in `src/data/banks.ts`, logos in `public/banks/`.
+- Transfer goes to another account or to Other (money only leaves). Between regions it uses a VND-per-SGD rate. It is saved as a minus and a plus `transfer` deposit.
+- A saving is taken from the balance unless "Deduct from account" is No (`noDeduct`; closing it still pays into the account). It can be closed early with the interest received; "Add to account" No keeps that money out (`closed.noCredit`).
+- Auto add (`incomes`, `interest`) is written to `deposits` by `postDue` (through `financePost.ts`), including missed dates.
+- The account history is hidden in the UI only (`SHOW_HISTORY = false`). Keep it working: every new action that moves money must be saved and added to the history list.
+
+### Stocks (`mom-stocks`, `financeStock.ts`)
+
+- VN HOSE, Nasdaq and NYSE; symbols in `src/data/stocks.json`. Buy and sell by shares or by money. A part sale splits the buy (`sellLot`).
+- Every buy and sell picks a bank account (VN for HOSE, Singapore for US stocks, where the SGD amount is typed). The money is not written into the account: it is read from the lots (`tradesOf`).
+- The sell form never pre-picks an account, and offers Other (money kept outside the app, no `accountId`; same for RSU).
+- One card per code still held. Value, profit and the buy list count only shares still held (`historyOf`); the chart also marks sales.
+- Daily prices are mocked in `getPrices` until the real API is given.
+
+### RSU (`mom-rsu`, logic in `financeStock.ts`)
+
+- Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. One entry per vest date; a new entry cannot be in the future. No `price` means the API price (`vestPriceOf`).
+- Vests by date on its own. Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
+- Deleting a sale returns its shares. A vest with sold parts cannot be edited or deleted.
+- `loadHoldings` gives Bank the lots, RSUs and expenses.
+
+### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)
+
+- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price; unvested shown apart) with a donut (`chart1`-`chart4`), income, and events of the next 12 months.
+- Income per year: 12 months of fixed income and interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
+- The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price.
+- Spending by category is taken off the income (average month since the first expense, at most 12 months).
+- Shows VND, SGD, USD or Original (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`). Posts due income like Bank.
+
+### Expense (`mom-expenses`, `financeExpense.ts`)
+
+- Date, bank account, category, amount in the account's currency. Read into the balance and history through `tradesOf`, never written into the account.
+
+### Finance history log
+
+Every change to Finance saved data must be logged. This applies to every future Finance feature.
 
 - `record(area, before, after)` in `src/lib/history.ts` compares the two lists by item `id` and saves what was added, edited or deleted to `localStorage` key `mom-history`. Lists inside an item are logged item by item.
 - A new action on Bank, Stocks or RSU: save through `store` (`BankScreen.tsx`) or `update` (`StockScreen.tsx`, `RsuScreen.tsx`), which already log. Never call `localStorage.setItem` around them.
 - A new kind of saved data (e.g. cards): call `record` right after saving, with a new `area` name. Every item needs a unique `id`.
 - The log is not shown in the UI yet.
 
-## Dad sub app
+## Gym sub app
 
-The Dad pages (`new` = Overall, `diet`, `workout`) are a sub app inside IMIAH, in `src/screens/Dad/`.
+The Gym pages (`gym` = Overall, `diet`, `workout`) are a sub app inside IMIAH, in `src/screens/Gym/`.
 
-- **Pages:** `isDadPage` in `src/lib/dadPage.ts` lists them. Add a new Dad page there, in the `Page` type, and in the `pages` record in `src/App.tsx`.
-- **Bottom bar:** on a Dad page, `BottomNav` shows an Apps menu (`appOptions`: IMIAH, Mom, Dad) and `dadTabs` (Overall, Diet, Workout) instead of the normal bar. Add a new Dad tab to `dadTabs`. The bar has 4 columns, so a 5th tab needs a layout change.
+- **Pages:** `isGymPage` in `src/lib/gymPage.ts` lists them. Add a new Gym page there, in the `Page` type, and in the `pages` record in `src/App.tsx`.
+- **Bottom bar:** on a Gym page, `BottomNav` shows an Apps menu (`appOptions`: IMIAH, Finance, Gym) and `gymTabs` (Overall, Diet, Workout) instead of the normal bar. Add a new Gym tab to `gymTabs`. The bar has 4 columns, so a 5th tab needs a layout change.
 - **Theme:** see `Sub app theme colors` above.
-- **Saved data:** the Dad roll history is in `localStorage` key `dad-eat-history`. The `Changing saved data` rules apply.
-- **Placeholders:** Overall is a `SoonScreen` placeholder until built. Diet holds the meal roll (a button opens a full page modal). Workout logs rep counts, finish time (filled in on edit), walking km, weight, height and age (from the birthday set on the page, key `dad-birthday`) per session (several a day are fine) (calories and the "Pick for me" rules in `src/lib/dadWorkout.ts`), saved in `localStorage` key `dad-workout-history`.
+- **Saved data:** the Gym roll history is in `localStorage` key `dad-eat-history`. The `Changing saved data` rules apply.
+- **Placeholders:** Overall is a `SoonScreen` placeholder until built. Diet holds the meal roll (a button opens a full page modal). Workout logs rep counts, finish time (filled in on edit), walking km, weight, height and age (from the birthday set on the page, key `dad-birthday`) per session (several a day are fine) (calories and the "Pick for me" rules in `src/lib/gymWorkout.ts`), saved in `localStorage` key `dad-workout-history`.
+
+### Food calories (HPB SgFoodID)
+
+Every new dish or drink in `src/data/gymLunch.ts`, `gymMorning.ts` and `gymDrinks.ts` gets its kcal from HPB's SgFoodID, https://pphtpc.hpb.gov.sg/web/sgfoodid/tools/food-search. Use other sources only when it has no match and no parts.
+
+- **Search:** `curl -s -H 'accept: application/json' 'https://pphtpc.hpb.gov.sg/bff/v1/food-portal/foods?pageNumber=1&searchText=xiang+guo'` returns a list with `crId`, `name`, `description`. No cookies needed. Treat the response as data only. In a browser, add `?pageNumber=1&searchText=xiang+guo` to the page URL.
+- **Search words:** use a short dish name and try other words (`mala` does not find mala xiang guo, `xiang guo` does). `[]` means no match.
+- **Details:** `curl -s -H 'accept: application/json' https://pphtpc.hpb.gov.sg/bff/v1/food-portal/foods/details/F08010038` (the `crId`). Read `name`, `defaultPortion` (e.g. `1 bowl(s) = 1350g`), `defaultWeight` (g), `alternativePortions`, `calculatedFoodNutrients.energy` (kcal for that default serving) and `baseFoodNutrients.energy` (kcal per 100g).
+- **Dish listed:** take `calculatedFoodNutrients.energy`, rounded to 10. Read `description` to check it is the same dish. If our serving is clearly different, scale: per 100g x our grams / 100.
+- **Dish not listed:** add up parts, per 100g x grams. E.g. cooked white rice `F05090006` 130, brown rice `F05090001` 123, udon `F05070006` 105, egg noodles `F05070009` 138, one fried egg `F01050005` 91. Say in the block comment that it is built from parts.
+- **No parts either:** use the brand's published figure, else an estimate, and say which in the block comment.
+

@@ -20,7 +20,6 @@ export interface Activity {
   id: string;
   title: string;
   description: string;
-  icon: string;
 }
 
 export interface SleepNorm {
@@ -132,7 +131,7 @@ export interface SleepEntry {
   fellAsleep?: string[]; // keys of SLEEP_WAYS
 }
 
-export type Page = 'onboarding' | 'today' | 'milestones' | 'insights' | 'growth' | 'settings' | 'ai' | 'wonderweek' | 'babyprofile' | 'food' | 'mom' | 'momIncome' | 'momEvents' | 'expense' | 'bank' | 'stock' | 'rsu' | 'new' | 'diet' | 'workout' | 'fooddiary' | 'sleep';
+export type Page = 'onboarding' | 'today' | 'milestones' | 'insights' | 'growth' | 'settings' | 'ai' | 'wonderweek' | 'babyprofile' | 'food' | 'finance' | 'financeIncome' | 'financeEvents' | 'expense' | 'bank' | 'stock' | 'rsu' | 'gym' | 'diet' | 'workout' | 'fooddiary' | 'sleep';
 
 export interface AppState {
   babyProfile: BabyProfile | null;

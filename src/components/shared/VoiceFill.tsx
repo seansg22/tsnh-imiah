@@ -28,7 +28,7 @@ export function VoiceFill<T>({ prompt, parse, onResult, hint, startRef }: Props<
       <button
         type="button"
         onClick={start}
-        className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl border-2 border-dashed border-peach/60 bg-white/60 text-xs font-bold text-peachDark hover:bg-white transition-colors"
+        className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl border-2 border-dashed border-peach/60 bg-surface/60 text-xs font-bold text-peachDark hover:bg-surface transition-colors"
       >
         <Mic size={14} strokeWidth={2.5} />
         {t('voice.start')}

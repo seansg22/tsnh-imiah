@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { parseISO } from 'date-fns';
-import { Pencil, Trash2, Check, X } from 'lucide-react';
+import { Pencil, Trash2, Check, X, Venus, Mars } from 'lucide-react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
 import { formatDate } from '../../i18n/date';
@@ -92,7 +92,7 @@ export function BabyProfileScreen() {
                     : 'bg-cream text-textMuted border-peachLight'
                   }`}
                 >
-                  <span className="leading-none">{g === 'girl' ? '♀' : '♂'}</span>
+                  {g === 'girl' ? <Venus size={16} /> : <Mars size={16} />}
                 </button>
               ))}
             </div>

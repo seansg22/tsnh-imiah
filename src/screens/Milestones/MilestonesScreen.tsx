@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, ChevronDown, Search, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Search, Sparkles, X } from 'lucide-react';
 import { AdviceModal } from '../../components/ai/AdviceModal';
 import { getMilestones } from '../../data/localized';
 import { useLang } from '../../i18n/langContext';
@@ -95,7 +95,7 @@ export function MilestonesScreen() {
             className="flex-1 bg-transparent text-sm text-app-text placeholder:text-textMuted outline-none"
           />
           {search && (
-            <button onClick={() => setSearch('')} className="text-textMuted text-xs font-bold">✕</button>
+            <button onClick={() => setSearch('')} className="text-textMuted text-xs font-bold"><X size={14} /></button>
           )}
         </div>
         <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3">

@@ -1,4 +1,5 @@
 // A log of every change to saved data. Not shown in the UI yet.
+// 'mom-' is the old sub app name: kept, users already have data under this key
 export const HISTORY_KEY = 'mom-history';
 
 type Item = { id: string };

@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Soup,
   Utensils,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -331,7 +332,7 @@ export function FoodScreen() {
           />
           {query && (
             <button type="button" onClick={() => setQuery('')} className="text-xs font-bold text-textMuted">
-              ✕
+              <X size={14} />
             </button>
           )}
         </div>

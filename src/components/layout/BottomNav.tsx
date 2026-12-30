@@ -1,4 +1,4 @@
-import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift } from 'lucide-react';
+import { Home, Star, Sparkles, TrendingUp, Settings, Baby, CalendarDays, CalendarClock, Coins, Compass, UserRound, Utensils, Milk, Apple, Dumbbell, ChartPie, LayoutGrid, Receipt, Wallet, Landmark, Gift, PiggyBank } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/appStateContext';
 import { useLang } from '../../i18n/langContext';
@@ -6,17 +6,16 @@ import type { UiKey } from '../../i18n/ui';
 import { milestones } from '../../data/weeklyDevelopment';
 import { isOverdue } from '../../lib/milestones';
 import { useBabyAge } from '../../hooks/useBabyAge';
-import { isDadPage } from '../../lib/dadPage';
-import { isMomPage } from '../../lib/momPage';
-import { ManIcon, WomanIcon } from './PersonIcons';
+import { isGymPage } from '../../lib/gymPage';
+import { isFinancePage } from '../../lib/financePage';
 import type { Page } from '../../types';
 
 const homeOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'today',    icon: Home,         label: 'nav.today'    },
   { page: 'insights', icon: Sparkles,     label: 'nav.insights' },
   { page: 'food',     icon: Utensils,     label: 'nav.food'     },
-  { page: 'mom',      icon: WomanIcon,        label: 'nav.mom'      },
-  { page: 'new',      icon: ManIcon,        label: 'nav.new'      },
+  { page: 'finance',      icon: PiggyBank,        label: 'nav.finance'      },
+  { page: 'gym',      icon: Dumbbell,        label: 'nav.gym'      },
 ];
 
 const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
@@ -27,33 +26,33 @@ const progressOptions: { page: Page; icon: React.ElementType; label: UiKey }[] =
   { page: 'wonderweek',  icon: CalendarDays, label: 'nav.wonderWeek' },
 ];
 
-// the Apps tab of the Dad and Mom bars: a menu to switch app
+// the Apps tab of the Gym and Finance bars: a menu to switch app
 const appOptions: { page: Page; icon: React.ElementType; label: UiKey }[] = [
   { page: 'today', icon: Baby,      label: 'nav.imiah' },
-  { page: 'mom',   icon: WomanIcon, label: 'nav.mom'   },
-  { page: 'new',   icon: ManIcon,   label: 'nav.new'   },
+  { page: 'finance',   icon: PiggyBank, label: 'nav.finance'   },
+  { page: 'gym',   icon: Dumbbell,   label: 'nav.gym'   },
 ];
 
-// the Dad pages turn the bar into its own app
-const dadTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
-  { page: 'new',      icon: ChartPie, label: 'nav.dadOverall'  },
-  { page: 'diet', icon: Apple,           label: 'nav.dadDiet' },
-  { page: 'workout',  icon: Dumbbell,        label: 'nav.dadWorkout'  },
+// the Gym pages turn the bar into its own app
+const gymTabs: { page: Page; icon: React.ElementType; label: UiKey }[] = [
+  { page: 'gym',      icon: ChartPie, label: 'nav.overall'  },
+  { page: 'diet', icon: Apple,           label: 'nav.gymDiet' },
+  { page: 'workout',  icon: Dumbbell,        label: 'nav.gymWorkout'  },
 ];
 
-// Mom bar: the app menu, the Overall dropdown, Expense, the Wallet dropdown
-const overallOptions: typeof dadTabs = [
-  { page: 'mom',       icon: ChartPie,      label: 'nav.momAssets' },
-  { page: 'momIncome', icon: Coins,         label: 'nav.momIncome' },
-  { page: 'momEvents', icon: CalendarClock, label: 'nav.momEvents' },
+// Finance bar: the app menu, the Overall dropdown, Expense, the Wallet dropdown
+const overallOptions: typeof gymTabs = [
+  { page: 'finance',       icon: ChartPie,      label: 'nav.financeAssets' },
+  { page: 'financeIncome', icon: Coins,         label: 'nav.financeIncome' },
+  { page: 'financeEvents', icon: CalendarClock, label: 'nav.financeEvents' },
 ];
-const momTabs: typeof dadTabs = [
-  { page: 'expense', icon: Receipt, label: 'nav.momExpense' },
+const financeTabs: typeof gymTabs = [
+  { page: 'expense', icon: Receipt, label: 'nav.financeExpense' },
 ];
-const walletOptions: typeof dadTabs = [
-  { page: 'bank', icon: Landmark,  label: 'nav.momBank' },
-  { page: 'stock',   icon: TrendingUp, label: 'nav.momStock'   },
-  { page: 'rsu',     icon: Gift,       label: 'nav.momRsu'     },
+const walletOptions: typeof gymTabs = [
+  { page: 'bank', icon: Landmark,  label: 'nav.financeBank' },
+  { page: 'stock',   icon: TrendingUp, label: 'nav.financeStock'   },
+  { page: 'rsu',     icon: Gift,       label: 'nav.financeRsu'     },
 ];
 
 const tab = (active: boolean) =>
@@ -69,9 +68,9 @@ export function BottomNav() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isProgressActive = state.currentPage === 'milestones' || state.currentPage === 'growth' || state.currentPage === 'fooddiary' || state.currentPage === 'sleep' || state.currentPage === 'babyprofile' || state.currentPage === 'wonderweek';
-  const isDad = isDadPage(state.currentPage);
-  const isMom = isMomPage(state.currentPage);
-  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'new';
+  const isGym = isGymPage(state.currentPage);
+  const isFinance = isFinancePage(state.currentPage);
+  const isHomeActive = state.currentPage === 'today' || state.currentPage === 'insights' || state.currentPage === 'food' || state.currentPage === 'gym';
   const { currentWeek } = useBabyAge(state.babyProfile?.birthDate ?? null);
   const achieved = new Set(state.achievedMilestones);
   const skipped = new Set(state.skippedMilestones);
@@ -103,7 +102,7 @@ export function BottomNav() {
     dispatch({ type: 'SET_PAGE', payload: page });
   }
 
-  const tabButton = ({ page, icon: Icon, label }: (typeof dadTabs)[number], cls = tab) => {
+  const tabButton = ({ page, icon: Icon, label }: (typeof gymTabs)[number], cls = tab) => {
     const active = state.currentPage === page;
     return (
       <button key={page} onClick={() => navigate(page)} className={cls(active)}>
@@ -112,16 +111,16 @@ export function BottomNav() {
       </button>
     );
   };
-  // Mom tabs: the active one is a solid pill
-  const momTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(false));
+  // Finance tabs: the active one is a solid pill
+  const financeTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(false));
 
-  const dropdown = (options: typeof dadTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab, side = 'left-0') => (
+  const dropdown = (options: typeof gymTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab, side = 'left-0') => (
     <div data-menu={tabLabel} className="relative h-full">
       {openMenu === tabLabel && (
         <div className={`popup-appear absolute bottom-full mb-4 ${side} flex flex-col items-center gap-1 bg-surface border border-peachLight rounded-2xl shadow-lg py-2 px-1 min-w-[140px]`}>
           {options.map(({ page, icon: Icon, label }) => {
             // in the app menu, any page of an app marks that app
-            const isActive = state.currentPage === page || (options === appOptions && ((page === 'mom' && isMom) || (page === 'new' && isDad)));
+            const isActive = state.currentPage === page || (options === appOptions && ((page === 'finance' && isFinance) || (page === 'gym' && isGym)));
             return (
               <button
                 key={page}
@@ -171,14 +170,14 @@ export function BottomNav() {
       <div className="relative">
         {/* Nav bar */}
         <div className="relative bg-cream border border-peachLight rounded-full shadow-[0_12px_32px_rgb(var(--c-navShadow)/0.32)] grid grid-cols-4 h-14 p-1.5">
-          {isDad ? <>
+          {isGym ? <>
             {dropdown(appOptions, LayoutGrid, 'nav.apps', false)}
-            {dadTabs.map(item => tabButton(item))}
-          </> : isMom ? <>
-            {dropdown(appOptions, LayoutGrid, 'nav.apps', false, momTab)}
-            {dropdown(overallOptions, ChartPie, 'nav.dadOverall', overallOptions.some(o => o.page === state.currentPage), momTab)}
-            {momTabs.map(item => tabButton(item, momTab))}
-            {dropdown(walletOptions, Wallet, 'nav.momWallet', walletOptions.some(o => o.page === state.currentPage), momTab, 'right-0')}
+            {gymTabs.map(item => tabButton(item))}
+          </> : isFinance ? <>
+            {dropdown(appOptions, LayoutGrid, 'nav.apps', false, financeTab)}
+            {dropdown(overallOptions, ChartPie, 'nav.overall', overallOptions.some(o => o.page === state.currentPage), financeTab)}
+            {financeTabs.map(item => tabButton(item, financeTab))}
+            {dropdown(walletOptions, Wallet, 'nav.financeWallet', walletOptions.some(o => o.page === state.currentPage), financeTab, 'right-0')}
           </> : <>
           {/* Left: Home + Progress */}
           <div className="contents">
