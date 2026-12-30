@@ -215,7 +215,7 @@ export function TrustScreen() {
   const [entries, setEntries] = useState(loadTrusts);
   const [form, setForm] = useSavedForm<{ type: 'add' | 'nav' | 'withdraw'; key?: string }>('trust.form');
 
-  const [openKey, setOpenKey] = useState<string | null>(null); // one card shows its buttons at a time
+  const [openKeys, setOpenKeys] = useState<string[]>([]); // cards showing their buttons
 
   // a cloud sync may change the saved data while this page is open
   useEffect(() => {
@@ -271,7 +271,7 @@ export function TrustScreen() {
           ))}
           {funds.length > 0 && <h2 className="mt-2 text-sm font-extrabold text-app-text">{t('trust.holding')}</h2>}
           {funds.map(f => (
-            <FundCard key={f.key} fund={f} open={openKey === f.key} onToggle={() => setOpenKey(k => (k === f.key ? null : f.key))} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />
+            <FundCard key={f.key} fund={f} open={openKeys.includes(f.key)} onToggle={() => setOpenKeys(ks => (ks.includes(f.key) ? ks.filter(k => k !== f.key) : [...ks, f.key]))} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />
           ))}
         </div>
       </div>
