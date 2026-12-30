@@ -66,8 +66,8 @@ Rules for both:
 
 The sub apps were called Mom and Dad before. Saved strings keep the old names (`localStorage` keys `mom-*` and `dad-*`) because users already have data: never rename them. Old saved page ids are converted by `pageOf` (`src/lib/pageIds.ts`).
 
-- **Pages:** `finance`, `financeIncome`, `financeEvents` (the 3 Overall views), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
-- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income, Coming up), Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
+- **Pages:** `finance`, `financeIncome` (the 2 Overall views), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
+- **Bottom bar:** 4 columns: Apps (`appOptions`), an Overall dropdown (`overallOptions`: Assets, Income), Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
 - **Colors:** see `Sub app theme colors` above.
 - The `Changing saved data` rules apply to every page here.
 - **Plan:** Bank also holds cards; Overall subtracts card debt.
@@ -94,15 +94,12 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 ### RSU (`mom-rsu`, logic in `financeStock.ts`)
 
-- Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. Add saves a grant (total, grant date, years, months per batch) as one entry per batch (`grantBatches`), each with `grant`.
-- A grant batch with no `price` is unvested, even past its date (`isPending`): today's price is shown as an estimate, and a Vest button on the history row asks for the price only (the share count is the grant's).
-- History has a row per grant (on its grant day) and per batch. No separate card for a grant.
-- A grant's row edits or deletes it as a whole, only before any batch is confirmed (vested or sold).
-- A vested record cannot be edited (no record has Edit, only a grant's row). A vested batch with nothing sold has Undo vest (`undoVest`). Deleting a sale asks on a full page (`SaleDelete`) that shows the money taken back.
+- Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. Add saves a grant (total and grant date, no schedule) as one unvested entry with `grant`.
+- A grant entry with no `price` is unvested (`isPending`). Under the top card are 3 cards: Granted (Add), Vested (Vest), Sold (Sell). Vest asks for the number of shares only (saved as today, at today's price, no boxes for them), never which grant: `vestRsu` takes the oldest grant first, one vested entry per grant. Older grants were saved as one entry per batch (`years`, `every`): keep them.
+- No history on the page (not wanted), so nothing can be edited, deleted or undone there. The top card: a ring of all units, rows for Available (vested, held) and Locked (unvested) with their value at today's price, a USD / SGD switch (Overall's typed rates), Sell, and the share price. With no data all 4 cards show 0 (no `EmptyState` here, on request). Saved data stays, and every change is still logged.
 - Entries saved before grants have no `grant`: no `price` means the API price (`vestPriceOf`), and they vest by date on their own.
 - Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
 - A sale with "Deduct from current RSUs" No is saved as its own sold entry with `noDeduct`: history (and the account, if picked) only, held shares unchanged.
-- Deleting a sale returns its shares (a `noDeduct` one is just removed, `undoSales`). A vest with sold parts cannot be edited or deleted.
 - `loadHoldings` gives Bank the lots, RSUs and expenses.
 
 ### Unit trust (`mom-unit-trusts`, `financeTrust.ts`)
@@ -118,10 +115,10 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 ### Overall (`OverallScreen.tsx`, math in `financeOverall.ts`)
 
-- Three views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price, unit trusts at the last price; unvested shown apart) with a donut (`chart1`-`chart5`), income, and every event still to come (savings ending, RSU vests; nothing past).
-- Income per year: 12 months of balance change and saving interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money. A month is the year / 12.
+- Two views by the `view` prop: total assets (bank balance, open savings principal, held stocks, vested RSU at today's price, unit trusts at the last price; unvested RSU are not shown) with a donut (`chart1`-`chart5`), and income.
+- Income per year: 12 months of balance change and saving interest (a saving counts only its own period, up to 12 months, no renewal), plus the last 12 months of stock profit (losses subtract) and RSU sale money (a vest is not income until sold). A month is the year / 12.
 - Balance change: the `adjust` amounts after the first update day (the starting point), about the last 12 months, divided by the months between (at least 1).
-- The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held) and unsold RSUs vested in the last 12 months at the vest day price.
+- The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held).
 - Old logged expenses between the first and last balance update are taken off the balance change.
 - Shows VND, SGD, USD or Original (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`).
 

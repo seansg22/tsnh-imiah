@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { differenceInCalendarDays, format, parseISO, subDays, subMonths } from 'date-fns';
-import { ArrowLeftRight, CalendarClock, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff, ChevronDown } from 'lucide-react';
+import { format, parseISO, subDays, subMonths } from 'date-fns';
+import { ArrowLeftRight, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff, ChevronDown } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -15,7 +15,7 @@ import { formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
 import { loadExpenses } from '../../lib/financeExpense';
 import { loadTrusts } from '../../lib/financeTrust';
 import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from '../../lib/financeStock';
-import { assetsAt, exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type MoneyEvent, type Rates } from '../../lib/financeOverall';
+import { assetsAt, exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type Rates } from '../../lib/financeOverall';
 import { BalanceChart } from './BalanceChart';
 import { BigInput, Chips, Logo } from './formParts';
 
@@ -263,11 +263,11 @@ function RatesForm({ rates, onSave, onClose }: { rates: Rates; onSave: (r: Rates
   );
 }
 
-const TITLES = { assets: 'nav.financeAssets', income: 'nav.financeIncome', events: 'nav.financeEvents' } as const;
+const TITLES = { assets: 'nav.financeAssets', income: 'nav.financeIncome' } as const;
 
 // the Overall tab: three pages over the same numbers
 export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [data, setData] = useState<Awaited<ReturnType<typeof withPrices>>>();
   const [failed, setFailed] = useState(false);
   const [rates, setRates] = useState(loadRates);
@@ -323,14 +323,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   const history = past.slice(Math.max(0, past.findIndex(p => p.value !== 0)));
   const values = o ? PARTS.map(p => Math.max(0, o.assets[p.key])) : [];
   const sum = values.reduce((s, v) => s + v, 0);
-  const day = (d: string) => new Date(`${d}T00:00`);
-  const when = (e: MoneyEvent) => {
-    const days = differenceInCalendarDays(parseISO(e.date), parseISO(now));
-    if (days < 0 || (days === 0 && e.kind === 'saving')) return t('overall.matured');
-    return days === 0 ? t('overall.today') : t('overall.inDays', { n: days });
-  };
-  const title = (e: MoneyEvent) => t(e.kind === 'saving' ? 'overall.savingDue' : 'overall.vest');
-
   return (
     <>
       <div className="fade-in px-4 pt-6 pb-4 space-y-3">
@@ -338,8 +330,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
           <h1 className="text-2xl font-extrabold text-app-text">{t(TITLES[view])}</h1>
           {view === 'assets' && <p className="text-sm text-textMuted mt-1">{t('overall.subtitle')}</p>}
         </div>
-        {/* events show each amount in its own currency */}
-        {view !== 'events' && <Chips title={t('overall.total')} hideTitle cols="grid-cols-4" value={picked} onChange={pickCurrency} options={[['original', t('overall.original')] as [Shown, string], ...CURRENCIES]} />}
+        <Chips title={t('overall.total')} hideTitle cols="grid-cols-4" value={picked} onChange={pickCurrency} options={[['original', t('overall.original')] as [Shown, string], ...CURRENCIES]} />
 
         {!failed && !data && <Loading title={t('stock.loading')} />}
         {failed && !data && <EmptyState Icon={WifiOff} title={t('stock.noPrices')} />}
@@ -349,7 +340,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
             <section className={card}>
               <p className="text-xs font-extrabold uppercase text-textMuted">{t('overall.total')}</p>
               <p className="mt-1 break-words text-3xl font-extrabold text-peachDark">{show(o.total)}</p>
-              {o.locked > 0 && <p className="mt-1 text-xs font-bold text-textMuted">{t('overall.locked', { amount: show(o.locked) })}</p>}
               <button onClick={() => setEditRates(true)} className="mt-3 flex min-h-8 items-center gap-1.5 rounded-full border border-peachLight bg-surface px-3 py-1 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
                 <SlidersHorizontal size={13} className="shrink-0 text-peachDark" />
                 <span className="tabular-nums">1 SGD = {formatMoney(rates.sgd, 'vn')} · 1 USD = {formatMoney(rates.usd, 'vn')}</span>
@@ -364,34 +354,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
         )}
 
         {o && view === 'income' && <Income perMonth={o.perMonth} lines={o.lines} currency={currency} original={original} unsold={unsold} onUnsold={pickUnsold} />}
-
-        {o && view === 'events' && o.events.length === 0 && <EmptyState Icon={CalendarClock} title={t('overall.noEvents')} hint={t('overall.noEventsHint')} />}
-        {/* one card per month, the events are already sorted by date */}
-        {o && view === 'events' && [...new Set(o.events.map(e => e.date.slice(0, 7)))].map(month => (
-          <section key={month} className={card}>
-            <h2 className={`${heading} capitalize`}>{day(`${month}-01`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { month: 'long', year: 'numeric' })}</h2>
-            <ul className="mt-2 border-t border-peachLight pt-1">
-              {o.events.filter(e => e.date.startsWith(month)).map(e => {
-                return (
-                  <li key={`${e.kind}-${e.key}`} className="flex items-start gap-2.5 py-3 last:pb-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-peachLight/60 text-base font-extrabold text-app-text">{day(e.date).getDate()}</span>
-                    {/* two lines of their own: a long date below must not squeeze the name above */}
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-8">
-                        <span className="min-w-0 break-words text-xs font-bold text-app-text">{title(e)}</span>
-                        <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-peachDark">{e.shares === undefined ? `+${money(e.amount, e.currency)}` : `+${e.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })} RSU`}</span>
-                      </span>
-                      <span className="mt-0.5 flex justify-between gap-2 text-[11px] text-textMuted">
-                        <span className="min-w-0 break-words">{e.name}</span>
-                        <span className="whitespace-nowrap">{when(e)}</span>
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
       </div>
       {editRates && <RatesForm rates={rates} onSave={saveRates} onClose={() => setEditRates(false)} />}
     </>

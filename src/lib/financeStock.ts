@@ -1,4 +1,4 @@
-import { addMonths, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
 import { formatMoney, plain } from './financeBank';
 import { loadExpenses, type Category, type Expense } from './financeExpense';
 import { loadTrusts, type TrustEntry } from './financeTrust';
@@ -241,9 +241,10 @@ export const stockMoney = (n: number, market: Market) =>
 
 // RSU: shares given by the company, no money paid. date: the vest day, the shares are locked before it.
 // price: per share on the vest day; not set (old entries, or left as suggested) means that day's price from the API
-// grant: set on the batches of a grant (date: the grant day). Such a batch stays unvested until the user
-// confirms it by typing its price
-export interface Grant { id: string; date: string; shares: number; years: number; every: number }
+// grant: set on every entry of a grant (date: the grant day). An entry of it with no price is unvested; the
+// user vests any number of them (vestRsu). years, every: only on grants saved with a schedule, which have
+// one unvested entry per planned batch
+export interface Grant { id: string; date: string; shares: number; years?: number; every?: number }
 export interface Rsu { id: string; market: Market; symbol: string; shares: number; date: string; price?: number; sold?: Sold; grant?: Grant; noDeduct?: boolean }
 // 'mom-' is the old sub app name: kept, users already have data under this key
 export const RSU_KEY = 'mom-rsu';
@@ -262,15 +263,30 @@ export const vestPriceOf = (rsu: Rsu, prices: Price[]) => rsu.price ?? priceOn(p
 export const isPending = (rsu: Rsu) => !!rsu.grant && rsu.price === undefined;
 export const isVested = (rsu: Rsu, today: string) => rsu.date <= today && !isPending(rsu);
 
-// equal whole batches, the first one `every` months after the grant day
-export function grantBatches(grant: Grant, market: Market, symbol: string): Rsu[] {
-  const n = (grant.years * 12) / grant.every;
-  const upTo = (i: number) => Math.floor((grant.shares * i) / n);
-  return Array.from({ length: n }, (_, i) => ({
-    id: `${grant.id}-${i}`, market, symbol, grant,
-    shares: upTo(i + 1) - upTo(i),
-    date: format(addMonths(parseISO(grant.date), (i + 1) * grant.every), 'yyyy-MM-dd'),
-  })).filter(r => r.shares > 0);
+// moves `shares` from unvested into vested, taken from the oldest grant first (the user does not pick one):
+// one vested entry per grant it takes from. Only grants given by `date` can vest
+export function vestRsu(list: Rsu[], shares: number, date: string, price: number, newId: () => string): Rsu[] {
+  const pending = list.filter(r => r.grant && r.grant.date <= date && isPending(r))
+    .sort((a, b) => a.grant!.date.localeCompare(b.grant!.date) || a.date.localeCompare(b.date));
+  let left = shares;
+  const taken = new Map<string, number>();
+  const vested = new Map<string, Rsu>();
+  for (const r of pending) {
+    const n = Math.min(left, r.shares);
+    if (!n) break;
+    left -= n;
+    taken.set(r.id, n);
+    const { market, symbol, grant } = r;
+    const entry = vested.get(grant!.id);
+    vested.set(grant!.id, entry ? { ...entry, shares: entry.shares + n } : { id: newId(), market, symbol, grant, shares: n, date, price });
+  }
+  return [
+    ...list.flatMap(r => {
+      const n = taken.get(r.id);
+      return !n ? [r] : r.shares > n ? [{ ...r, shares: r.shares - n }] : [];
+    }),
+    ...vested.values(),
+  ];
 }
 
 // sells a part (0..1] of a vested grant; like sellLot, the rest keeps the id and stays open
@@ -302,31 +318,6 @@ export function sellRsus(list: Rsu[], market: Market, symbol: string, shares: nu
     out.set(r.id, sellRsu(r, take / r.shares, { ...sold, received }, newId()));
   }
   return list.flatMap(r => out.get(r.id) ?? [r]);
-}
-
-// a vested grant batch goes back to how the grant made it: unvested, with its planned shares
-export const undoVest = (list: Rsu[], ids: string[]): Rsu[] =>
-  list.map(r => (ids.includes(r.id) && r.grant && !r.sold ? grantBatches(r.grant, r.market, r.symbol).find(b => b.id === r.id) ?? r : r));
-
-// deleting a sale gives its shares back; a history-only sale (noDeduct) took none, so it is just removed
-export const undoSales = (list: Rsu[], ids: string[]) =>
-  list.flatMap(r => (!ids.includes(r.id) ? [r] : r.noDeduct ? [] : [{ ...r, sold: undefined }]));
-
-// the RSU history, newest first: every grant (all its batches), every vest, unvested ones too, with its full count (parts sold later included) and every
-// sale (it may take shares from several vests)
-export function rsuHistory(list: Rsu[]) {
-  const rows = new Map<string, { key: string; date: string; sell: boolean; granted?: boolean; rsus: Rsu[] }>();
-  const add = (key: string, date: string, sell: boolean, r: Rsu, granted?: boolean) => {
-    const row = rows.get(key);
-    if (row) row.rsus.push(r);
-    else rows.set(key, { key, date, sell, granted, rsus: [r] });
-  };
-  for (const r of list) {
-    if (r.grant) add(`grant|${r.grant.id}`, r.grant.date, false, r, true);
-    if (!r.noDeduct) add(`vest|${r.market}|${r.symbol}|${r.date}|${r.price}|${r.grant?.id}`, r.date, false, r);
-    if (r.sold) add(`sell|${r.market}|${r.symbol}|${r.sold.date}|${r.sold.price}|${r.sold.accountId}`, r.sold.date, true, r);
-  }
-  return [...rows.values()].sort((a, b) => b.date.localeCompare(a.date) || Number(b.sell) - Number(a.sell));
 }
 
 // everything that can move bank money: bought lots and sold RSUs

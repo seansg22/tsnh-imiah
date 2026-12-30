@@ -77,7 +77,6 @@ function AppContent() {
     food: <FoodScreen />,
     finance: <OverallScreen view="assets" />,
     financeIncome: <OverallScreen view="income" />,
-    financeEvents: <OverallScreen view="events" />,
     bank: <BankScreen />,
     stock: <StockScreen />,
     rsu: <RsuScreen />,

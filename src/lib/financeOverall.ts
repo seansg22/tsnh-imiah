@@ -1,6 +1,6 @@
 import { addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { BANKS, type Region } from '../data/banks';
-import { balance, interestOf, maturityOf, openSavings, total, type BankAccount } from './financeBank';
+import { balance, maturityOf, openSavings, total, type BankAccount } from './financeBank';
 import type { Expense } from './financeExpense';
 import { fundsOf, type TrustEntry } from './financeTrust';
 import { isPending, isVested, priceOn, tradesOf, type Price, type Lot, type Market, type Rsu } from './financeStock';
@@ -29,16 +29,6 @@ const bankCurrency = (region: Region): Currency => (region === 'vn' ? 'vnd' : 's
 const marketCurrency = (market: Market): Currency => (market === 'hose' ? 'vnd' : 'usd');
 export const priceKey = (x: { market: Market; symbol: string }) => `${x.market}:${x.symbol}`;
 
-export interface MoneyEvent {
-  key: string;
-  date: string;
-  kind: 'saving' | 'vest';
-  name: string;
-  amount: number; // in its own currency
-  currency: Currency;
-  shares?: number; // vests only: shown instead of the money
-}
-
 export type Part = 'bank' | 'saving' | 'stock' | 'rsu' | 'trust' | 'change' | 'savingInterest' | 'vest' | 'gain' | 'trustGain';
 // one account, saving or stock inside a number. Income lines are per month. date: tells savings apart.
 // sold: stock profit and RSU income only, sold ones and held ones are separate lines
@@ -51,8 +41,7 @@ export interface Data { accounts: BankAccount[]; lots: Lot[]; rsus: Rsu[]; expen
 export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], prices }: Data, rates: Rates, today: string, to: Currency, unsold = false) {
   const assets = { bank: 0, saving: 0, stock: 0, rsu: 0, trust: 0 };
   const monthly = { change: 0, savingInterest: 0 };
-  const events: MoneyEvent[] = [];
-  let locked = 0, vests = 0, gains = 0, trustGains = 0;
+  let vests = 0, gains = 0, trustGains = 0;
   const lines: Line[] = [];
   // same part, name, date and sold add up: many lots of one stock are one line
   const add = (part: Part, name: string, amount: number, date?: string, sold?: boolean, bankId?: string, currency?: Currency) => {
@@ -98,7 +87,6 @@ export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], pr
         monthly.savingInterest += perMonth;
         add('savingInterest', name, perMonth, date, undefined, a.bankId, currency);
       }
-      events.push({ key: s.id, date, kind: 'saving', name, amount: s.amount + interestOf(s, region), currency });
     }
   }
 
@@ -138,13 +126,12 @@ export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], pr
   }
 
   for (const r of rsus) {
-    // income: the money of a sale in the last 12 months (the shares were free). When asked for, also
-    // unsold shares vested in the last 12 months, at the vest day price (without one: the caller fills it in)
-    const price = r.sold ? (r.sold.date > since ? r.sold.price : 0) : unsold && r.date > since && isVested(r, today) ? (r.price ?? 0) : 0;
+    // income: only the money of a sale in the last 12 months (the shares were free)
+    const price = r.sold && r.sold.date > since ? r.sold.price : 0;
     if (price) {
       const got = exchange(r.shares * price, marketCurrency(r.market), to, rates);
       vests += got;
-      add('vest', r.symbol, got / 12, undefined, !!r.sold, undefined, marketCurrency(r.market));
+      add('vest', r.symbol, got / 12, undefined, true, undefined, marketCurrency(r.market));
     }
     if (r.sold) continue;
     const value = r.shares * (prices[priceKey(r)] ?? 0);
@@ -152,9 +139,6 @@ export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], pr
     if (isVested(r, today)) {
       assets.rsu += inTo;
       add('rsu', r.symbol, inTo, undefined, undefined, undefined, marketCurrency(r.market));
-    } else {
-      locked += inTo;
-      events.push({ key: r.id, date: r.date, kind: 'vest', name: r.symbol, amount: value, currency: marketCurrency(r.market), shares: r.shares });
     }
   }
 
@@ -162,14 +146,11 @@ export function overallOf({ accounts, lots, rsus, expenses = [], trusts = [], pr
   return {
     assets,
     total: assets.bank + assets.saving + assets.stock + assets.rsu + assets.trust,
-    locked,
     lines,
     // by source, for one month and one year
     income: { ...monthly, vest: vests / 12, gain: gains / 12, trustGain: trustGains / 12 },
     perMonth,
     perYear: perMonth * 12,
-    // coming up only: a matured saving or an unconfirmed vest is handled on its own page
-    events: events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
 

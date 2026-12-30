@@ -31,7 +31,6 @@ describe('overallOf', () => {
   it('adds only money already owned', () => {
     expect(o.assets).toEqual({ bank: 1200, saving: 1000, stock: 260, rsu: 130, trust: 0 });
     expect(o.total).toBe(2590);
-    expect(o.locked).toBe(1690);
   });
 
   it('breaks every number into lines that add up to it', () => {
@@ -46,7 +45,7 @@ describe('overallOf', () => {
   });
 
   it('counts the balance change, saving interest and only what was sold by default', () => {
-    // RSU sold in the last 12 months: 6 shares x 90 USD = 702 SGD
+    // RSU sold in the last 12 months: 6 shares x 90 USD = 702 SGD; a vest alone adds nothing
     expect(o.income).toEqual({ change: 200 / ((61 * 12) / 365), savingInterest: 2.5, vest: 58.5, gain: 0, trustGain: 0 });
     expect(o.perMonth).toBeCloseTo(160.7, 1);
     expect(o.perYear).toBeCloseTo(o.perMonth * 12);
@@ -76,23 +75,13 @@ describe('overallOf', () => {
     ])).toBe(2000);
   });
 
-  it('adds unsold stock profit and unsold RSUs when asked', () => {
+  it('adds unsold stock profit when asked, RSU stays the same', () => {
     const all = overallOf(data, rates, '2026-12-29', 'sgd', true);
-    expect([all.income.vest, all.income.gain]).toEqual([71.5, 130 / 12]);
-    expect(all.perYear).toBeCloseTo(o.perYear + (13 + 130 / 12) * 12);
+    expect([all.income.vest, all.income.gain]).toEqual([58.5, 130 / 12]);
+    expect(all.perYear).toBeCloseTo(o.perYear + (130 / 12) * 12);
     expect(all.total).toBe(o.total);
-    // sold and held are told apart, even for one stock
-    expect(all.lines.filter(l => l.part === 'vest').map(l => [l.sold, l.amount])).toEqual([[false, 13], [true, 58.5]]);
+    expect(all.lines.filter(l => l.part === 'vest').map(l => [l.sold, l.amount])).toEqual([[true, 58.5]]);
     expect(all.lines.find(l => l.part === 'gain')?.sold).toBe(false);
-  });
-
-  it('lists everything still to come, soonest first', () => {
-    expect(o.events.map(e => [e.kind, e.date])).toEqual([['vest', '2027-03-01'], ['saving', '2027-04-01'], ['vest', '2028-06-01']]);
-  });
-
-  it('leaves out what is already past', () => {
-    const due: Data = { accounts: [account], lots: [], rsus: [{ id: 'g', market: 'nyse', symbol: 'SE', shares: 1, date: '2026-06-01', grant: { id: 'x', date: '2026-03-01', shares: 1, years: 1, every: 3 } }], prices: { 'nyse:SE': 100 } };
-    expect(overallOf(due, rates, '2027-05-01', 'sgd').events).toEqual([]);
   });
 
   it('counts stock profit: sold in full, held over a year as a yearly average, a loss takes away', () => {

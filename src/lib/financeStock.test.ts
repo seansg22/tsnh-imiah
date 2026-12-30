@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, rsuHistory, grantBatches, undoVest } from './financeStock';
+import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, vestRsu, type Rsu } from './financeStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -99,21 +99,37 @@ it('vestPriceOf: old entries use the price of the vest day, a typed price wins',
   expect(vestPriceOf({ ...old, price: undefined }, prices)).toBe(120);
 });
 
-it('rsuHistory: a vest keeps its full count after a part is sold', () => {
-  const old = { id: '1', market: 'nyse' as const, symbol: 'SE', shares: 28, date: '2026-01-05' };
-  const part = { ...old, id: '2', shares: 12, sold: { date: '2026-02-01', price: 100 } };
-  const rows = rsuHistory([old, part, { ...old, id: '3', date: '2027-01-01' }]);
-  expect(rows.map(r => [r.sell, r.date, r.rsus.reduce((n, x) => n + x.shares, 0)])).toEqual([[false, '2027-01-01', 28], [true, '2026-02-01', 12], [false, '2026-01-05', 40]]);
-});
+describe('vestRsu', () => {
+  const se = { market: 'nyse' as const, symbol: 'SE' };
+  const grant = { id: 'g', date: '2026-03-01', shares: 16 };
+  const whole: Rsu = { ...se, id: 'g-0', grant, date: grant.date, shares: 16 };
+  const vested: Rsu = { ...se, id: 'v', grant, date: '2026-10-01', shares: 4, price: 90 };
+  const old: Rsu = { ...se, id: 'o', date: '2026-01-01', shares: 5, price: 80 };
 
-describe('undoVest', () => {
-  const batches = grantBatches({ id: 'g', date: '2026-03-01', shares: 16, years: 1, every: 3 }, 'nyse', 'SE');
+  it('vests the typed number', () => {
+    const out = vestRsu([old, whole], 4, '2026-10-01', 90, () => 'v');
+    expect(out).toEqual([old, { ...whole, shares: 12 }, vested]);
+  });
 
-  it('puts a vested batch back as the grant made it, and leaves sold and old records alone', () => {
-    const vested = { ...batches[0], shares: 3, price: 90 };
-    const sold = { ...batches[1], price: 90, sold: { date: '2026-10-01', price: 100 } };
-    const old = { id: 'o', market: 'nyse' as const, symbol: 'SE', shares: 5, date: '2026-01-01', price: 80 };
-    expect(undoVest([vested, sold, old], [vested.id, sold.id, old.id])).toEqual([batches[0], sold, old]);
+  it('takes the batches of an old scheduled grant oldest first', () => {
+    const scheduled = { ...grant, years: 1, every: 6 };
+    const batch = (i: number, date: string): Rsu => ({ ...se, id: `g-${i}`, grant: scheduled, date, shares: 8 });
+    const out = vestRsu([batch(1, '2027-03-01'), batch(0, '2026-09-01')], 10, '2026-10-01', 90, () => 'v');
+    expect(out).toEqual([{ ...batch(1, '2027-03-01'), shares: 6 }, { ...vested, grant: scheduled, shares: 10 }]);
+  });
+
+  it('takes from the oldest grant first, and only grants given by that day', () => {
+    const later = { id: 'h', date: '2026-06-01', shares: 8 };
+    const second: Rsu = { ...se, id: 'h-0', grant: later, date: later.date, shares: 8 };
+    let n = 0;
+    expect(vestRsu([second, whole], 20, '2026-10-01', 90, () => `v${n++}`)).toEqual([
+      { ...second, shares: 4 }, { ...vested, id: 'v0', shares: 16 }, { ...vested, id: 'v1', grant: later, shares: 4 },
+    ]);
+    expect(vestRsu([second], 1, '2026-05-01', 90, () => 'v')).toEqual([second]);
+  });
+
+  it('does nothing without unvested shares', () => {
+    expect(vestRsu([], 1, '2026-10-01', 90, () => 'v')).toEqual([]);
   });
 });
 
