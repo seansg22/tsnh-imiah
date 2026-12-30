@@ -16,6 +16,7 @@ import { loadHoldings, tradesOf } from '../../lib/financeStock';
 import { dateValue } from '../../lib/gymFood';
 import { store } from '../../lib/financePost';
 import { balance, balanceSeries, closeMatured, convert, transfer, updateBalance, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Saving } from '../../lib/financeBank';
+import { liveRates } from '../../lib/financeOverall';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
@@ -272,7 +273,7 @@ function TransferForm({ account, others, onSave, onClose }: { account: BankAccou
   const [toId, setToId] = useSaved(`${FIELD}toId`, '');
   const [open, setOpen] = useState(false);
   const [text, setText] = useSaved(`${FIELD}text`, '');
-  const [rateText, setRateText] = useSaved(`${FIELD}rateText`, '');
+  const [rateText, setRateText] = useSaved(`${FIELD}rateText`, () => String(liveRates()?.sgd ?? '')); // today's rate, the user may type the bank's
   const [date, setDate] = useSaved(`${FIELD}date`, () => dateValue(new Date().toISOString()));
   const [note, setNote] = useSaved(`${FIELD}note`, '');
   const [tried, setTried] = useState(false);

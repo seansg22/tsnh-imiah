@@ -9,7 +9,8 @@ import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { parseAmount } from '../../lib/financeBank';
-import { exchange, loadRates } from '../../lib/financeOverall';
+import { exchange } from '../../lib/financeOverall';
+import { useRates } from './useRates';
 import { isPending, isVested, loadRsus, RSU_KEY, sellRsus, vestRsu, type Market, type Rsu } from '../../lib/financeStock';
 import { useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
@@ -92,10 +93,11 @@ function PoolCard({ market, symbol, available, locked, onSell }: { market: Marke
   // only how the card shows the money, so it is not saved
   const [currency, setCurrency] = useState<'usd' | 'sgd'>('usd');
   const price = useDayPrice(market, symbol, today());
+  const rates = useRates();
   const total = available + locked;
   const money = (n: number) => {
     if (price === undefined) return n ? '-' : `0.00 ${currency.toUpperCase()}`;
-    const amount = exchange(n * price, market === 'hose' ? 'vnd' : 'usd', currency, loadRates());
+    const amount = exchange(n * price, market === 'hose' ? 'vnd' : 'usd', currency, rates);
     return `${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency.toUpperCase()}`;
   };
   return (

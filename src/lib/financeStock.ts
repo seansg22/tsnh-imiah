@@ -26,7 +26,10 @@ export function loadLots(): Lot[] {
 
 const DAY = 'yyyy-MM-dd';
 // exchange time: a daily bar's timestamp is near the local midnight or open
-const ZONE = { hose: 'Asia/Ho_Chi_Minh', nasdaq: 'America/New_York', nyse: 'America/New_York' };
+const ZONE = { hose: 'Asia/Ho_Chi_Minh', nasdaq: 'America/New_York', nyse: 'America/New_York', forex: 'UTC' };
+const REGION = { hose: 'VN', nasdaq: 'US', nyse: 'US', forex: 'GB' };
+// forex: exchange rates come from the same API, through the same queue and cache
+type Source = Market | 'forex';
 // view: keys are left out of cloud sync
 const CACHE = 'view:price:';
 
@@ -42,9 +45,10 @@ function slot() {
   }));
 }
 
-async function fetchBars(market: Market, symbol: string, key: string): Promise<Price[]> {
+async function fetchBars(market: Source, symbol: string, key: string): Promise<Price[]> {
   // ponytail: 1000 daily bars (about 4 years), an older date gets the oldest one. Page with `et` if that shows
-  const url = `https://api-free.itick.org/stock/kline?region=${market === 'hose' ? 'VN' : 'US'}&code=${encodeURIComponent(symbol)}&kType=8&limit=1000`;
+  const [kind, limit] = market === 'forex' ? ['forex', 1] : ['stock', 1000]; // a rate: only the latest is used
+  const url = `https://api-free.itick.org/${kind}/kline?region=${REGION[market]}&code=${encodeURIComponent(symbol)}&kType=8&limit=${limit}`;
   const get = async () => {
     await slot();
     return fetch(url, { headers: { accept: 'application/json', token: key } });
@@ -76,7 +80,7 @@ function readSaved(id: string): Saved | undefined {
 
 const isFresh = (saved: Saved | undefined) => !!saved && Date.now() - saved.at < 86_400_000;
 
-async function refresh(market: Market, symbol: string, key: string, id: string): Promise<Price[]> {
+async function refresh(market: Source, symbol: string, key: string, id: string): Promise<Price[]> {
   const saved = readSaved(id); // another tab may have just fetched it
   if (isFresh(saved)) return saved!.bars;
   const bars = await fetchBars(market, symbol, key);
@@ -88,7 +92,7 @@ async function refresh(market: Market, symbol: string, key: string, id: string):
 
 // every daily close of one stock, kept for 24 hours (removing the stock keeps it).
 // A failed refresh gives the old prices; with none it throws.
-async function loadBars(market: Market, symbol: string, key: string): Promise<Price[]> {
+async function loadBars(market: Source, symbol: string, key: string): Promise<Price[]> {
   const id = `${CACHE}${market}:${symbol}`;
   const saved = readSaved(id);
   let got = isFresh(saved) ? Promise.resolve(saved!.bars) : loading.get(id);
@@ -108,6 +112,15 @@ async function loadBars(market: Market, symbol: string, key: string): Promise<Pr
   const bars = await got;
   if (!bars.length) throw new Error(`no price for ${symbol}`);
   return bars;
+}
+
+// the cached close of a currency pair, e.g. USDVND. Stays after the 24 hours until a new one arrives
+export const cachedRate = (pair: string) => readSaved(`${CACHE}forex:${pair}`)?.bars.at(-1)?.price;
+
+// fills that cache. A failure keeps what is there
+export async function fetchRates() {
+  const key = import.meta.env.VITE_ITICK_API_KEY as string | undefined;
+  if (key) await Promise.all(['USDSGD', 'USDVND'].map(pair => loadBars('forex', pair, key).catch(() => {})));
 }
 
 // without a key (tests, local dev). Stable: a symbol has the same price on a day on every load.
@@ -139,6 +152,7 @@ export async function getPrices(market: Market, symbol: string, from: string, to
 // called when the app opens, so the prices are there (or on the way) before a Finance page is entered
 export function prefetchPrices() {
   const today = format(new Date(), DAY);
+  fetchRates(); // first in the queue: every total needs them
   const codes = new Map([...loadLots(), ...loadRsus()].map(x => [`${x.market}:${x.symbol}`, x]));
   // a failure is shown by the page that needs the price
   codes.forEach(x => getPrices(x.market, x.symbol, today, today).catch(() => {}));

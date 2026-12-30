@@ -3,7 +3,7 @@ import { BANKS, type Region } from '../data/banks';
 import { balance, maturityOf, openSavings, total, type BankAccount } from './financeBank';
 import type { Expense } from './financeExpense';
 import { fundsOf, type TrustEntry } from './financeTrust';
-import { isPending, isVested, priceOn, tradesOf, type Price, type Lot, type Market, type Rsu } from './financeStock';
+import { cachedRate, isPending, isVested, priceOn, tradesOf, type Price, type Lot, type Market, type Rsu } from './financeStock';
 
 export type Currency = 'vnd' | 'sgd' | 'usd';
 export interface Rates { id: string; sgd: number; usd: number } // VND for 1 SGD and for 1 USD
@@ -11,7 +11,16 @@ export interface Rates { id: string; sgd: number; usd: number } // VND for 1 SGD
 export const RATES_KEY = 'mom-rates';
 export const DEFAULT_RATES: Rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
 
+// today's rates from the API, undefined until both have arrived once
+export function liveRates(): Rates | undefined {
+  const vnd = cachedRate('USDVND'), sgd = cachedRate('USDSGD');
+  return vnd && sgd ? { id: 'rates', sgd: Math.round(vnd / sgd), usd: Math.round(vnd) } : undefined;
+}
+
+// until then: the rates typed in older versions (never written now, but kept)
 export function loadRates(): Rates {
+  const live = liveRates();
+  if (live) return live;
   try {
     const raw = JSON.parse(localStorage.getItem(RATES_KEY) ?? '[]');
     return raw[0]?.sgd > 0 && raw[0]?.usd > 0 ? raw[0] : DEFAULT_RATES;

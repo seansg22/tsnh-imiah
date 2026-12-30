@@ -96,7 +96,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 
 - Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. Add saves a grant (total and grant date, no schedule) as one unvested entry with `grant`.
 - A grant entry with no `price` is unvested (`isPending`). Under the top card are 3 cards: Granted (Add), Vested (Vest), Sold (Sell). Vest asks for the number of shares only (saved as today, at today's price, no boxes for them), never which grant: `vestRsu` takes the oldest grant first, one vested entry per grant. Older grants were saved as one entry per batch (`years`, `every`): keep them.
-- No history on the page (not wanted), so nothing can be edited, deleted or undone there. The top card: a ring of all units, rows for Available (vested, held) and Locked (unvested) with their value at today's price, a USD / SGD switch (Overall's typed rates), Sell, and the share price. With no data all 4 cards show 0 (no `EmptyState` here, on request). Saved data stays, and every change is still logged.
+- No history on the page (not wanted), so nothing can be edited, deleted or undone there. The top card: a ring of all units, rows for Available (vested, held) and Locked (unvested) with their value at today's price, a USD / SGD switch (today's API rates), Sell, and the share price. With no data all 4 cards show 0 (no `EmptyState` here, on request). Saved data stays, and every change is still logged.
 - Entries saved before grants have no `grant`: no `price` means the API price (`vestPriceOf`), and they vest by date on their own.
 - Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
 - A sale with "Deduct from current RSUs" No is saved as its own sold entry with `noDeduct`: history (and the account, if picked) only, held shares unchanged.
@@ -120,7 +120,8 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - Balance change: the `adjust` amounts after the first update day (the starting point), about the last 12 months, divided by the months between (at least 1).
 - The `mom-count-unsold` toggle (off by default) adds held lots' profit x 365 / max(365, days held).
 - Old logged expenses between the first and last balance update are taken off the balance change.
-- Shows VND, SGD, USD or Original (`mom-currency`), with rates typed by the user (`mom-rates`, logged as area `rates`).
+- Shows VND, SGD, USD or Original (`mom-currency`), at the rates below.
+- Exchange rates (`loadRates`): iTick forex `USDSGD` and `USDVND`, cached 24 hours like stock prices (`view:price:forex:*`). Every Finance page uses them (`useRates`); Transfer pre-fills the rate and the US stock forms show the SGD value, both as guides. Until the first answer, the old typed `mom-rates` (never written now, never delete) or the defaults.
 
 ### Old expenses (`mom-expenses`, `financeExpense.ts`)
 

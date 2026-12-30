@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BankAccount } from './financeBank';
-import { assetsAt, exchange, overallOf, stocksInVnd, type Data } from './financeOverall';
+import { assetsAt, exchange, loadRates, overallOf, stocksInVnd, type Data } from './financeOverall';
 
 const rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
 const account: BankAccount = {
@@ -142,5 +142,22 @@ describe('stocksInVnd', () => {
     }, { id: 'rates', sgd: 20_000, usd: 26_000 });
     expect(s.points.map(p => p.value)).toEqual([2_700_000, 110_000]);
     expect([s.value, s.cost]).toEqual([110_000, 100_000]);
+  });
+});
+
+describe('loadRates', () => {
+  const stub = (data: Record<string, unknown>) => vi.stubGlobal('localStorage', { getItem: (k: string) => (k in data ? JSON.stringify(data[k]) : null) });
+  const typed = { 'mom-rates': [{ id: 'rates', sgd: 19_000, usd: 25_000 }] };
+  const close = (price: number) => ({ at: 0, bars: [{ date: '2026-12-30', price }] });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uses the typed rates of older versions until the API has answered', () => {
+    stub(typed);
+    expect(loadRates()).toMatchObject({ sgd: 19_000, usd: 25_000 });
+  });
+
+  it('uses the cached API rates over the typed ones, even when a day old', () => {
+    stub({ ...typed, 'view:price:forex:USDVND': close(26_000), 'view:price:forex:USDSGD': close(1.3) });
+    expect(loadRates()).toMatchObject({ sgd: 20_000, usd: 26_000 });
   });
 });

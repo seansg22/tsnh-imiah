@@ -19,7 +19,8 @@ import { BalanceChart } from './BalanceChart';
 import { BigInput, Chips, label, FormHero, Result } from './formParts';
 import { StickyBar } from './StickyBar';
 import { heroCard, heroPill } from './heroStyle';
-import { loadRates, priceKey, stocksInVnd } from '../../lib/financeOverall';
+import { useRates } from './useRates';
+import { exchange, priceKey, stocksInVnd } from '../../lib/financeOverall';
 import { parseAmount, plain } from '../../lib/financeBank';
 import { getPrices, historyOf, loadLots, searchStocks, sellLot, STOCK_KEY, stockMoney, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/financeStock';
 
@@ -104,11 +105,14 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
 }
 
 // US stocks are priced in USD but paid from a SGD account: the user types what the bank really moved
-function SgdInput({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
+// usd: the trade's value, shown in SGD as a guide. Not filled in: the bank's rate and fees differ
+function SgdInput({ name, value, onChange, usd }: { name: string; value: string; onChange: (v: string) => void; usd?: number }) {
+  const rates = useRates();
   return (
     <label className="block">
       <span className={label}>{name} (SGD)</span>
       <input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+      {!!usd && <span className="mt-1 block text-xs tabular-nums text-textMuted">≈ {exchange(usd, 'usd', 'sgd', rates).toLocaleString('en-US', { maximumFractionDigits: 2 })} SGD</span>}
     </label>
   );
 }
@@ -169,7 +173,7 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
           <DateInput compact value={date} onChange={setDate} />
         </div>
         {pick && <AccountSelect {...bank} allowOther />}
-        {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} />}
+        {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} usd={amount || undefined} />}
         {/* the other side of the sum, so a slip of a zero is easy to see */}
         {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
         {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
@@ -245,7 +249,7 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
         </div>
         {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
         <AccountSelect {...bank} allowOther />
-        {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} />}
+        {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} usd={shares && price ? shares * price : undefined} />}
         {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : sharesKey)} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
         {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
       </div>
@@ -403,9 +407,10 @@ function StockDetail({ lots, onClose, onSell, onDelete }: { lots: Lot[]; onClose
   );
 }
 
-// every stock together in VND, at the rates typed on the Assets page
+// every stock together in VND, at today's rates
 function Summary({ lots }: { lots: Lot[] }) {
   const { t } = useLang();
+  const rates = useRates();
   const [data, setData] = useState<{ lots: Lot[]; series: Record<string, Price[]> }>();
   const key = lots.map(l => `${l.id}:${l.amount}:${l.price}:${l.sold?.date}`).join();
   const [failed, setFailed] = useState(false);
@@ -422,7 +427,6 @@ function Summary({ lots }: { lots: Lot[] }) {
   }, [key]);
 
   if (!data) return failed ? null : <Loading title={t('stock.loading')} />;
-  const rates = loadRates();
   const { points, value, cost } = stocksInVnd(data.lots, data.series, rates);
   const profit = value - cost;
   const money = (n: number) => stockMoney(n, 'hose');

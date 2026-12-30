@@ -1,23 +1,23 @@
 import { useEffect, useState } from 'react';
 import { format, parseISO, subDays, subMonths } from 'date-fns';
-import { ArrowLeftRight, ChartLine, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet, WifiOff, ChevronDown } from 'lucide-react';
+import { ArrowLeftRight, ChartLine, Gift, Info, PiggyBank, TrendingUp, Wallet, WifiOff, ChevronDown } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { Loading } from '../../components/shared/Loading';
 import { FullPageForm } from '../../components/shared/FullPageForm';
-import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
+import { useSaved } from '../../hooks/useSaved';
 import { BANKS } from '../../data/banks';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { dateValue } from '../../lib/gymFood';
-import { record } from '../../lib/history';
-import { formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
+import { formatMoney, loadAccounts } from '../../lib/financeBank';
 import { loadExpenses } from '../../lib/financeExpense';
 import { loadTrusts } from '../../lib/financeTrust';
 import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from '../../lib/financeStock';
-import { assetsAt, exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type Rates } from '../../lib/financeOverall';
+import { assetsAt, exchange, overallOf, priceKey, type Currency, type Line, type Rates } from '../../lib/financeOverall';
 import { BalanceChart } from './BalanceChart';
-import { BigInput, Chips, Logo } from './formParts';
+import { useRates } from './useRates';
+import { Chips, Logo } from './formParts';
 
 type Shown = Currency | 'original'; // original: each amount in its own currency
 const CURRENCIES: [Currency, string][] = [['vnd', 'VND'], ['sgd', 'SGD'], ['usd', 'USD']];
@@ -239,30 +239,6 @@ function Donut({ values }: { values: number[] }) {
   );
 }
 
-function RatesForm({ rates, onSave, onClose }: { rates: Rates; onSave: (r: Rates) => void; onClose: () => void }) {
-  const { t } = useLang();
-  const [sgdText, setSgd] = useSaved(`${FIELD}sgd`, String(rates.sgd));
-  const [usdText, setUsd] = useSaved(`${FIELD}usd`, String(rates.usd));
-  const [tried, setTried] = useState(false);
-  const sgd = parseAmount(sgdText, 'vn');
-  const usd = parseAmount(usdText, 'vn');
-
-  function save() {
-    setTried(true);
-    if (sgd && usd) onSave({ id: rates.id, sgd, usd });
-  }
-
-  return (
-    <FullPageForm title={t('overall.rates')} onClose={onClose} footer={<button onClick={save} className="w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold active:scale-95 transition-transform">{t('eat.save')}</button>}>
-      <div className="space-y-3">
-        <BigInput title={t('overall.sgdRate')} inputMode="numeric" value={sgdText} onChange={e => setSgd(e.target.value)} preview={sgd ? formatMoney(sgd, 'vn') : undefined} />
-        <BigInput title={t('overall.usdRate')} inputMode="numeric" value={usdText} onChange={e => setUsd(e.target.value)} preview={usd ? formatMoney(usd, 'vn') : undefined} />
-        {tried && (!sgd || !usd) && <p role="alert" className="text-center text-xs font-bold text-red-500">{t('overall.needRates')}</p>}
-      </div>
-    </FullPageForm>
-  );
-}
-
 const TITLES = { assets: 'nav.financeAssets', income: 'nav.financeIncome' } as const;
 
 // the Overall tab: three pages over the same numbers
@@ -270,18 +246,16 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   const { t } = useLang();
   const [data, setData] = useState<Awaited<ReturnType<typeof withPrices>>>();
   const [failed, setFailed] = useState(false);
-  const [rates, setRates] = useState(loadRates);
+  const rates = useRates();
   const [picked, setPicked] = useState<Shown>(() => {
     const saved = localStorage.getItem(CURRENCY_KEY);
     return saved === 'sgd' || saved === 'usd' || saved === 'original' ? saved : 'vnd';
   });
   const [unsold, setUnsold] = useState(() => localStorage.getItem(UNSOLD_KEY) === '1');
-  const [editRates, setEditRates] = useSavedForm<boolean>('overall.rates');
 
   // a cloud sync may change the saved data while this page is open, and a new day may start in the background
   useEffect(() => {
     const reload = () => {
-      setRates(loadRates());
       // no total at all beats a wrong one with a stock missing
       withPrices(load()).then(d => { setData(d); setFailed(false); }, () => setFailed(true));
     };
@@ -302,12 +276,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   function pickUnsold(v: boolean) {
     setUnsold(v);
     try { localStorage.setItem(UNSOLD_KEY, v ? '1' : '0'); } catch { /* private mode: it just won't persist */ }
-  }
-
-  function saveRates(next: Rates) {
-    try { localStorage.setItem(RATES_KEY, JSON.stringify([next])); record('rates', [loadRates()], [next]); } catch { /* private mode: it just won't persist */ }
-    setRates(next);
-    setEditRates(false);
   }
 
   const now = today();
@@ -340,10 +308,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
             <section className={card}>
               <p className="text-xs font-extrabold uppercase text-textMuted">{t('overall.total')}</p>
               <p className="mt-1 break-words text-3xl font-extrabold text-peachDark">{show(o.total)}</p>
-              <button onClick={() => setEditRates(true)} className="mt-3 flex min-h-8 items-center gap-1.5 rounded-full border border-peachLight bg-surface px-3 py-1 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
-                <SlidersHorizontal size={13} className="shrink-0 text-peachDark" />
-                <span className="tabular-nums">1 SGD = {formatMoney(rates.sgd, 'vn')} · 1 USD = {formatMoney(rates.usd, 'vn')}</span>
-              </button>
               <BalanceChart title={t('overall.chart')} points={history} format={show} />
               {sum > 0
                 ? <div className="-mb-2 mt-3"><Donut values={values} /></div>
@@ -355,7 +319,6 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
 
         {o && view === 'income' && <Income perMonth={o.perMonth} lines={o.lines} currency={currency} original={original} unsold={unsold} onUnsold={pickUnsold} />}
       </div>
-      {editRates && <RatesForm rates={rates} onSave={saveRates} onClose={() => setEditRates(false)} />}
     </>
   );
 }
