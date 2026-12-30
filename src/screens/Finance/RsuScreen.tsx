@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
-import { ArrowRight, Banknote, Check, ChevronRight, Clock, Gift, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { ArrowRight, Gift, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -13,7 +13,7 @@ import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { balance, formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
 import { BANKS } from '../../data/banks';
-import { getPrices, grantBatches, isPending, isVested, loadHoldings, loadRsus, RSU_KEY, rsuHistory, sellRsus, undoSales, stockMoney, tradesOf, vestPriceOf, type Grant, type Price, type Rsu } from '../../lib/financeStock';
+import { getPrices, grantBatches, isPending, isVested, loadHoldings, loadRsus, RSU_KEY, rsuHistory, sellRsus, undoSales, undoVest, stockMoney, tradesOf, vestPriceOf, type Grant, type Price, type Rsu } from '../../lib/financeStock';
 import { priceString, useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
 import { BigInput, Chips, label, Logo } from './formParts';
@@ -60,37 +60,29 @@ function GrantForm({ grant, onSave, onClose }: { grant?: Grant; onSave: (batches
   );
 }
 
-// the real numbers of a grant batch, typed once it has vested. A saved record can only change its price
-function VestForm({ rsu, priceOnly, onSave, onClose }: { rsu: Rsu; priceOnly?: boolean; onSave: (r: Rsu) => void; onClose: () => void }) {
+// the real numbers of a grant batch, typed once it has vested. A vested record cannot be edited
+function VestForm({ rsu, onSave, onClose }: { rsu: Rsu; onSave: (r: Rsu) => void; onClose: () => void }) {
   const { t } = useLang();
-  const [text, setText] = useSaved(`${FIELD}text`, String(rsu.shares));
   const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, rsu.price === undefined ? null : String(rsu.price));
   const [tried, setTried] = useState(false);
   const dayPrice = useDayPrice(rsu.market, rsu.symbol, rsu.date);
   const priceText = typedPrice ?? priceString(dayPrice, rsu.market);
-  const region = rsu.market === 'hose' ? 'vn' : 'sg';
-  const price = parseAmount(priceText, region);
-  const shares = parseAmount(text, 'sg');
-  const error = !tried ? null : !shares ? 'rsu.needCount' : !price ? 'stock.needPrice' : null;
+  const price = parseAmount(priceText, 'sg');
+  const error = tried && !price ? 'stock.needPrice' : null;
 
   function save() {
     setTried(true);
-    // an untouched price stays unset on an old record, so it keeps following the API price
-    if (shares && price) onSave({ ...rsu, shares, price: priceOnly && typedPrice === null ? rsu.price : price });
+    if (price) onSave({ ...rsu, price });
   }
 
   return (
-    <FullPageForm title={t(priceOnly ? 'rsu.edit' : 'rsu.vest')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        {!priceOnly && (
-          <>
-            <BigInput title={t('rsu.count')} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
-            <p className="text-center text-xs text-textMuted">{t('rsu.hint')}</p>
-          </>
-        )}
+        {/* the count is the grant's: only the price is typed */}
+        <p className="pb-5 text-center text-4xl font-extrabold tabular-nums text-app-text">{shareCount(rsu.shares)} RSU</p>
         <label className="block">
-          <span className={label}>{t('rsu.vestPrice')} ({region === 'vn' ? 'VND' : 'USD'})</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+          <span className={label}>{t('rsu.vestPrice')} (USD)</span>
+          <input inputMode="decimal" value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
@@ -115,13 +107,13 @@ function Card({ symbol, children }: { symbol: string; children: ReactNode }) {
   );
 }
 
-// all vested shares of one stock, still held
-function PoolCard({ rsus, prices, onAdd, onSell }: { rsus: Rsu[]; prices: Record<string, Price[]>; onAdd: () => void; onSell: () => void }) {
+// all vested shares of one stock, still held. Nothing vested: the card stays, at 0, priced by `of`
+function PoolCard({ of, rsus, prices, onAdd, onSell }: { of: Rsu; rsus: Rsu[]; prices: Record<string, Price[]>; onAdd: () => void; onSell: () => void }) {
   const { t } = useLang();
-  const { market, symbol } = rsus[0];
+  const { market, symbol } = of;
   const shares = rsus.reduce((n, r) => n + r.shares, 0);
-  const loaded = rsus.every(r => prices[r.id]);
-  const now = loaded ? prices[rsus[0].id][prices[rsus[0].id].length - 1].price : 0;
+  const loaded = [of, ...rsus].every(r => prices[r.id]);
+  const now = loaded ? prices[of.id][prices[of.id].length - 1].price : 0;
   // profit is measured from each vest day price
   const cost = loaded ? rsus.reduce((n, r) => n + r.shares * vestPriceOf(r, prices[r.id]), 0) : 0;
   const profit = shares * now - cost;
@@ -132,10 +124,12 @@ function PoolCard({ rsus, prices, onAdd, onSell }: { rsus: Rsu[]; prices: Record
         <>
           <p className="mt-2 text-xs text-textMuted">{t('rsu.value')}</p>
           <p className="text-2xl font-extrabold tabular-nums text-app-text">{stockMoney(shares * now, market)}</p>
-          <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
-            {up ? '+' : '-'}{stockMoney(Math.abs(profit), market)} ({up ? '+' : ''}{((profit / cost) * 100).toFixed(2)}%)
-            <span className="ml-1.5 text-xs font-normal text-textMuted">{t('rsu.sinceVest')}</span>
-          </p>
+          {cost > 0 && (
+            <p className={`text-sm font-bold tabular-nums ${up ? 'text-peachDark' : 'text-red-500'}`}>
+              {up ? '+' : '-'}{stockMoney(Math.abs(profit), market)} ({up ? '+' : ''}{((profit / cost) * 100).toFixed(2)}%)
+              <span className="ml-1.5 text-xs font-normal text-textMuted">{t('rsu.sinceVest')}</span>
+            </p>
+          )}
         </>
       )}
       <div className="mt-2 space-y-1">
@@ -147,7 +141,7 @@ function PoolCard({ rsus, prices, onAdd, onSell }: { rsus: Rsu[]; prices: Record
           <Plus size={16} strokeWidth={2.6} />
           {t('finance.add')}
         </button>
-        <button onClick={onSell} className="w-full h-10 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold active:scale-95 transition-transform">
+        <button disabled={!shares} onClick={onSell} className="disabled:opacity-40 w-full h-10 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold active:scale-95 transition-transform">
           {t('stock.sell')}
         </button>
       </div>
@@ -225,25 +219,19 @@ const STATUS_TEXT = { unvested: 'rsu.unvested', vested: 'rsu.vested', granted: '
 // tap a row for its actions. A vest that has parts sold has none: delete the sale first.
 // one color per status, so a row's type shows before reading it
 const LOOK = {
-  granted: { Icon: Gift, card: 'bg-chart4/15 border-chart4/40', dot: 'bg-chart4', text: 'text-chart4' },
-  sold: { Icon: Banknote, card: 'bg-chart1/15 border-chart1/40', dot: 'bg-chart1', text: 'text-chart1' },
-  unvested: { Icon: Clock, card: 'bg-textMuted/10 border-textMuted/30', dot: 'bg-textMuted/60', text: 'text-textMuted' },
-  vested: { Icon: Check, card: 'bg-chart2/15 border-chart2/40', dot: 'bg-chart2', text: 'text-chart2' },
+  granted: { card: 'bg-chart4/15 border-chart4/40', tile: 'bg-chart4 text-white', text: 'text-chart4', bar: 'bg-chart4' },
+  sold: { card: 'bg-chart1/10 border-chart1/40', tile: 'bg-chart1/25 text-chart1', text: 'text-chart1', bar: 'bg-chart1' },
+  unvested: { card: 'bg-surface border-textMuted/30', tile: 'bg-textMuted/15 text-app-text', text: 'text-textMuted', bar: 'bg-textMuted/40' },
+  vested: { card: 'bg-chart2/10 border-chart2/40', tile: 'bg-chart2/25 text-chart2', text: 'text-chart2', bar: 'bg-chart2' },
 } as const;
 
 // A grant's own row edits or deletes it as a whole, only before any batch is confirmed (a sold one always is)
-function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }: { rows: ReturnType<typeof rsuHistory>; prices: Record<string, Price[]>; onVest: (id: string) => void; onEditGrant: (grantId: string) => void; onEdit: (ids: string[]) => void; onDelete: (ids: string[]) => void; onUndo: (ids: string[]) => void }) {
+function History({ rows, prices, onVest, onEditGrant, onDelete, onUndo, onUnvest }: { rows: ReturnType<typeof rsuHistory>; prices: Record<string, Price[]>; onVest: (id: string) => void; onEditGrant: (grantId: string) => void; onDelete: (ids: string[]) => void; onUndo: (ids: string[]) => void; onUnvest: (ids: string[]) => void }) {
   const { t, lang } = useLang();
   const [openRow, setOpenRow] = useState('');
   const [filter, setFilter] = useState<Status | 'all'>('all');
-  const [linked, setLinked] = useState(''); // grant id a batch's link jumped to: scrolled into view and ringed for a moment
-  useEffect(() => {
-    if (!linked) return;
-    document.getElementById(`grant-${linked}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const timer = setTimeout(() => setLinked(''), 2000);
-    return () => clearTimeout(timer);
-  }, [linked]);
-  const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short' });
+  // the full Vietnamese name ("Tháng 12") does not fit the date tile
+  const month = (d: string) => (lang === 'vi' ? `Thg ${Number(d.slice(5, 7))}` : format(parseISO(d), 'MMM'));
   const action = 'flex items-center gap-1.5 rounded-full border border-peachLight px-3 py-1.5 text-xs font-bold text-app-text active:scale-95 transition-transform';
   // the unvested filter is a to-do list: only batches that can be confirmed now
   const due = rows.filter(r => statusOf(r) === 'unvested' && r.date <= today() && isPending(r.rsus[0]));
@@ -258,7 +246,7 @@ function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }
       {years.map(year => (
         <div key={year}>
           <p className="mt-3 mb-1 text-xs font-bold text-textMuted">{year}</p>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2.5">
             {shown.filter(r => r.date.startsWith(year)).map(row => {
               const { key, date, sell, granted, rsus } = row;
               const { grant } = rsus[0];
@@ -281,40 +269,63 @@ function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }
               const open = openRow === key;
               // a sale can take shares from several grants: one link each
               const sources = granted ? [] : [...new Map(rsus.flatMap(r => (r.grant ? [[r.grant.id, r.grant] as const] : []))).values()];
-              const { Icon, card, dot, text } = LOOK[status];
+              const { card, tile, text } = LOOK[status];
               return (
-                <div key={key} id={granted ? `grant-${grant!.id}` : undefined} className={`rounded-2xl border px-3 transition-shadow ${card} ${granted && linked === grant!.id ? 'ring-2 ring-chart4' : ''}`}>
+                <div key={key} className={`rounded-2xl border px-2.5 ${card}`}>
                   <div className="flex items-center gap-2">
-                  <button disabled={locked} aria-expanded={locked ? undefined : open} onClick={() => setOpenRow(open ? '' : key)} className="flex-1 min-w-0 flex items-center gap-2.5 py-2 text-left">
-                    <span className={`size-7 shrink-0 rounded-full flex items-center justify-center text-white ${dot}`}>
-                      <Icon size={14} strokeWidth={2.4} />
+                  <button disabled={locked} aria-expanded={locked ? undefined : open} onClick={() => setOpenRow(open ? '' : key)} className="flex-1 min-w-0 flex items-center gap-3 py-2.5 text-left">
+                    {/* the date is the row's anchor, in its status color; the year is the heading above */}
+                    <span className={`size-11 shrink-0 rounded-xl flex flex-col items-center justify-center leading-none ${tile}`}>
+                      <span className="text-sm font-extrabold tabular-nums">{date.slice(8)}</span>
+                      <span className="mt-0.5 text-[9px] font-bold">{month(date)}</span>
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className={`block text-sm font-extrabold ${text}`}>{t(STATUS_TEXT[status])}</span>
-                      <span className="block text-xs text-textMuted">{day(date)}{granted ? ` · ${t('rsu.vested')} ${shareCount(grant!.shares - left.reduce((n, r) => n + r.shares, 0))}` : !unvested && !!price && ` · ${stockMoney(price, rsus[0].market)}`}</span>
+                      {granted && <span className="block text-[11px] text-textMuted">{t('rsu.schedule', { years: grant!.years, months: grant!.every })}</span>}
+                      {!granted && !unvested && !!price && <span className="block text-[11px] text-textMuted">{stockMoney(price, rsus[0].market)} / RSU</span>}
+                      {sources.map(g => (
+                        <span key={g.id} className="block text-[11px] text-textMuted">
+                          {t('rsu.fromGrant', { date: format(parseISO(g.date), 'dd/MM/yyyy') })}{sources.length > 1 && ` · ${shareCount(rsus.reduce((n, r) => (r.grant?.id === g.id ? n + r.shares : n), 0))} RSU`}
+                        </span>
+                      ))}
                     </span>
                     <span className="text-right tabular-nums">
-                      <span className={`block text-sm font-extrabold ${unvested || granted ? 'text-textMuted' : 'text-app-text'}`}>{sell ? '-' : granted ? '' : '+'}{shareCount(shares)} RSU</span>
-                      {!!value && <span className="block text-xs text-textMuted">{about}{stockMoney(value, rsus[0].market)}</span>}
+                      <span className="block text-sm font-extrabold text-app-text">{sell ? '-' : granted ? '' : '+'}{shareCount(shares)} RSU</span>
+                      {!!value && <span className="block text-[11px] text-textMuted">{about}{stockMoney(value, rsus[0].market)}</span>}
                     </span>
                   </button>
-                  {pending && (
-                    <button disabled={!due} onClick={() => onVest(rsus[0].id)} className="shrink-0 rounded-full bg-peachDark px-3 py-1.5 text-[11px] font-extrabold text-pageBottom disabled:opacity-40 active:scale-95 transition-transform">{t('rsu.vest')}</button>
+                  {/* only once it can be vested: a greyed button on every future batch is noise */}
+                  {due && (
+                    <button onClick={() => onVest(rsus[0].id)} className="shrink-0 rounded-full bg-peachDark px-3 py-1.5 text-[11px] font-extrabold text-pageBottom active:scale-95 transition-transform">{t('rsu.vest')}</button>
                   )}
                   </div>
-                  {/* ties a batch or a sale to the grants it came from */}
-                  {sources.map(g => (
-                    <button key={g.id} onClick={() => { setFilter('all'); setLinked(g.id); }} className="w-full flex items-center justify-end gap-1.5 pb-2 text-[11px] text-textMuted active:opacity-60">
-                      <span>{t('rsu.fromGrant', { date: format(parseISO(g.date), 'dd/MM/yyyy') })}{sources.length > 1 && ` · ${shareCount(rsus.reduce((n, r) => (r.grant?.id === g.id ? n + r.shares : n), 0))} RSU`}</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  ))}
+                  {/* where the grant's shares are now, in the status colors */}
+                  {granted && (() => {
+                    const parts = ([['vested', rsus.filter(r => !r.sold && !isPending(r))], ['sold', rsus.filter(r => r.sold)], ['unvested', left]] as const)
+                      .map(([s, list]) => ({ s, n: list.reduce((n, r) => n + r.shares, 0) }));
+                    return (
+                      <div className="pb-2.5">
+                        {/* how far the grant has come: the unvested rest is the empty track */}
+                        <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-textMuted/25">
+                          {parts.filter(p => p.s !== 'unvested' && p.n > 0).map(p => <span key={p.s} className={LOOK[p.s].bar} style={{ flexBasis: `${(p.n / shares) * 100}%` }} />)}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] text-textMuted tabular-nums">
+                          {parts.map(p => (
+                            <span key={p.s} className="flex items-center gap-1">
+                              <span className={`size-1.5 rounded-full ${LOOK[p.s].bar}`} />
+                              {t(STATUS_TEXT[p.s])} <b className="font-extrabold text-app-text">{shareCount(p.n)}</b>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   {open && !locked && (
                     <div className="flex flex-wrap justify-end gap-2 pb-2">
-                      {!sell && !granted && (
-                        <button onClick={() => onEdit(ids)} className={action}>
-                          <Pencil size={14} />
-                          {t('rsu.edit')}
+                      {grant && !sell && !granted && (
+                        <button onClick={() => onUnvest(ids)} className={action}>
+                          <Undo2 size={14} />
+                          {t('rsu.unvest')}
                         </button>
                       )}
                       {granted && (
@@ -356,7 +367,8 @@ export function RsuScreen() {
   const { t } = useLang();
   const [rsus, setRsus] = useState(loadRsus);
   const [prices, setPrices] = useState<Record<string, Price[]>>({});
-  const [form, setForm] = useSavedForm<{ type: 'add' } | { type: 'grant'; grantId: string } | { type: 'vest'; id: string } | { type: 'edit'; ids: string[] } | { type: 'sell'; key: string }>('rsu.form');
+  const [form, setForm] = useSavedForm<{ type: 'add' } | { type: 'grant'; grantId: string } | { type: 'vest'; id: string } | { type: 'sell'; key: string }>('rsu.form');
+  const [unvesting, setUnvesting] = useState<string[] | null>(null);
   // undo: deleting a sale gives its shares back instead of removing them, and asks on its own full page
   const [deleting, setDeleting] = useState<{ ids: string[]; undo?: boolean } | null>(null);
 
@@ -388,8 +400,6 @@ export function RsuScreen() {
   const open = [...rsus].sort((a, b) => a.date.localeCompare(b.date)).filter(r => !r.sold);
   const pools = groupBy(open.filter(r => isVested(r, today())), r => `${r.market}|${r.symbol}`);
   const history = rsuHistory(rsus);
-  // the rows of a restored form. An edit of several rows (parts of one vest) sets one price on all
-  const editing = form?.type === 'edit' ? rsus.find(r => form.ids.includes(r.id) && !r.sold) : undefined;
   const vesting = form?.type === 'vest' ? rsus.find(r => r.id === form.id && !r.sold) : undefined;
   const granting = form?.type === 'grant' ? rsus.find(r => r.grant?.id === form.grantId)?.grant : undefined;
   const selling = form?.type === 'sell' ? pools.find(([key]) => key === form.key)?.[1] : undefined;
@@ -401,8 +411,8 @@ export function RsuScreen() {
             <h1 className="text-2xl font-extrabold text-app-text">{t('nav.financeRsu')}</h1>
             <p className="text-sm text-textMuted mt-1">{t('rsu.subtitle')}</p>
           </div>
-          {/* with a vested card, Add sits on it */}
-          {pools.length === 0 && (
+          {/* with a card, Add sits on it */}
+          {rsus.length === 0 && (
             <button onClick={() => setForm({ type: 'add' })} className={`${primaryBtn} !w-auto shrink-0 px-4`}>
               <Plus size={16} strokeWidth={2.6} />
               {t('finance.add')}
@@ -411,10 +421,20 @@ export function RsuScreen() {
         </div>
         <div className="mt-5 flex flex-col gap-2">
           {rsus.length === 0 && <EmptyState Icon={Gift} title={t('rsu.empty')} hint={t('rsu.emptyHint')} />}
-          {pools.map(([key, pool]) => <PoolCard key={key} rsus={pool} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => setForm({ type: 'sell', key })} />)}
-          {history.length > 0 && <History rows={history} prices={prices} onVest={id => setForm({ type: 'vest', id })} onEditGrant={grantId => setForm({ type: 'grant', grantId })} onEdit={ids => setForm({ type: 'edit', ids })} onDelete={ids => setDeleting({ ids })} onUndo={ids => setDeleting({ ids, undo: true })} />}
+          {pools.length === 0 && rsus.length > 0 && <PoolCard of={rsus[0]} rsus={[]} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => {}} />}
+          {pools.map(([key, pool]) => <PoolCard key={key} of={pool[0]} rsus={pool} prices={prices} onAdd={() => setForm({ type: 'add' })} onSell={() => setForm({ type: 'sell', key })} />)}
+          {history.length > 0 && <History rows={history} prices={prices} onVest={id => setForm({ type: 'vest', id })} onEditGrant={grantId => setForm({ type: 'grant', grantId })} onDelete={ids => setDeleting({ ids })} onUndo={ids => setDeleting({ ids, undo: true })} onUnvest={setUnvesting} />}
         </div>
       </div>
+      {unvesting && (
+        <ConfirmDialog
+          title={t('rsu.unvestTitle')}
+          hint={t('rsu.unvestHint')}
+          action={t('rsu.unvest')}
+          onConfirm={() => { update(list => undoVest(list, unvesting)); setUnvesting(null); }}
+          onCancel={() => setUnvesting(null)}
+        />
+      )}
       {deleting?.undo && (
         <SaleDelete
           sales={rsus.filter(r => deleting.ids.includes(r.id))}
@@ -434,7 +454,6 @@ export function RsuScreen() {
       {form?.type === 'add' && <GrantForm onClose={() => setForm(null)} onSave={batches => update(list => [...list, ...batches])} />}
       {granting && <GrantForm grant={granting} onClose={() => setForm(null)} onSave={batches => update(list => [...list.filter(x => x.grant?.id !== granting.id), ...batches])} />}
       {vesting && <VestForm rsu={vesting} onClose={() => setForm(null)} onSave={r => update(list => list.map(x => (x.id === r.id ? r : x)))} />}
-      {form?.type === 'edit' && editing && <VestForm rsu={editing} priceOnly onClose={() => setForm(null)} onSave={r => update(list => list.map(x => (form.ids.includes(x.id) ? { ...x, price: r.price } : x)))} />}
       {selling && (() => {
         const [first] = selling;
         const ownedAt = (date: string) => selling.reduce((n, r) => (r.date <= date ? n + r.shares : n), 0);

@@ -198,6 +198,10 @@ export function sellRsus(list: Rsu[], market: Market, symbol: string, shares: nu
   return list.flatMap(r => out.get(r.id) ?? [r]);
 }
 
+// a vested grant batch goes back to how the grant made it: unvested, with its planned shares
+export const undoVest = (list: Rsu[], ids: string[]): Rsu[] =>
+  list.map(r => (ids.includes(r.id) && r.grant && !r.sold ? grantBatches(r.grant, r.market, r.symbol).find(b => b.id === r.id) ?? r : r));
+
 // deleting a sale gives its shares back; a history-only sale (noDeduct) took none, so it is just removed
 export const undoSales = (list: Rsu[], ids: string[]) =>
   list.flatMap(r => (!ids.includes(r.id) ? [r] : r.noDeduct ? [] : [{ ...r, sold: undefined }]));

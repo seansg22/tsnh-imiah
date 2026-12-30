@@ -93,9 +93,9 @@ export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: P
 
 const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
-function ModeToggle({ mode, onChange, sharesKey = 'stock.byShares' }: { mode: Mode; onChange: (m: Mode) => void; sharesKey?: 'stock.byShares' | 'rsu.byCount' }) {
+function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   const { t } = useLang();
-  return <Chips title={t('stock.inputBy')} cols="grid-cols-2" value={mode} onChange={onChange} options={[['shares', t(sharesKey)], ['money', t('stock.byMoney')]]} />;
+  return <Chips title={t('stock.inputBy')} cols="grid-cols-2" value={mode} onChange={onChange} options={[['shares', t('stock.byShares')], ['money', t('stock.byMoney')]]} />;
 }
 
 // US stocks are priced in USD but paid from a SGD account: the user types what the bank really moved
@@ -180,7 +180,8 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   // RSU only: 'no' saves the sale in the history and leaves the shares held
   const [deduct, setDeduct] = useSaved<'yes' | 'no'>(`${FIELD}deduct`, 'yes');
   const keep = deduct === 'no';
-  const [mode, setMode] = useSaved<Mode>(`${FIELD}mode`, 'shares');
+  const [picked, setMode] = useSaved<Mode>(`${FIELD}mode`, 'shares');
+  const mode = ownedAt ? 'shares' : picked; // RSUs are sold by number only
   const [typed, setTyped] = useSaved<string | null>(`${FIELD}typed`, null); // shares or money; null in shares mode: all of them
   const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, null);
   const [date, setDate] = useSaved(`${FIELD}date`, today);
@@ -241,7 +242,7 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
           <DateInput compact value={date} onChange={setDate} />
         </div>
         {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
-        <ModeToggle mode={mode} sharesKey={ownedAt && 'rsu.byCount'} onChange={m => { setMode(m); setTyped(null); }} />
+        {!ownedAt && <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />}
         <BigInput title={mode === 'shares' ? t(sharesKey) : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
         <label className="block">
           <span className={label}>{t('stock.price')} ({currency})</span>

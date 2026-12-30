@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, rsuHistory } from './financeStock';
+import { getPrices, historyOf, priceOn, resultOf, searchStocks, sellLot, tradesOf, type Lot, type StockRow, sellRsus, vestPriceOf, rsuHistory, grantBatches, undoVest } from './financeStock';
 
 const lot: Lot = { id: '1', market: 'nasdaq', symbol: 'AAPL', amount: 1000, date: '2026-01-02' };
 const prices = [{ date: '2026-01-02', price: 100 }, { date: '2026-01-05', price: 120 }];
@@ -103,4 +103,15 @@ it('rsuHistory: a vest keeps its full count after a part is sold', () => {
   const part = { ...old, id: '2', shares: 12, sold: { date: '2026-02-01', price: 100 } };
   const rows = rsuHistory([old, part, { ...old, id: '3', date: '2027-01-01' }]);
   expect(rows.map(r => [r.sell, r.date, r.rsus.reduce((n, x) => n + x.shares, 0)])).toEqual([[false, '2027-01-01', 28], [true, '2026-02-01', 12], [false, '2026-01-05', 40]]);
+});
+
+describe('undoVest', () => {
+  const batches = grantBatches({ id: 'g', date: '2026-03-01', shares: 16, years: 1, every: 3 }, 'nyse', 'SE');
+
+  it('puts a vested batch back as the grant made it, and leaves sold and old records alone', () => {
+    const vested = { ...batches[0], shares: 3, price: 90 };
+    const sold = { ...batches[1], price: 90, sold: { date: '2026-10-01', price: 100 } };
+    const old = { id: 'o', market: 'nyse' as const, symbol: 'SE', shares: 5, date: '2026-01-01', price: 80 };
+    expect(undoVest([vested, sold, old], [vested.id, sold.id, old.id])).toEqual([batches[0], sold, old]);
+  });
 });
