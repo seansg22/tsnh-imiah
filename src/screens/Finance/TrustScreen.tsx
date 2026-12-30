@@ -30,18 +30,18 @@ const signed = (n: number, text: string) => `${n < 0 ? '-' : '+'}${text}`;
 const tone = (n: number) => (n < 0 ? 'text-red-500' : 'text-peachDark');
 const plainNumber = (n: number) => String(Math.round(n * 100) / 100);
 
-function Field({ title, value, onChange, decimal = true, list }: { title: string; value: string; onChange: (v: string) => void; decimal?: boolean; list?: string }) {
+function Field({ title, value, onChange, decimal = true, text }: { title: string; value: string; onChange: (v: string) => void; decimal?: boolean; text?: boolean }) {
   return (
     <label className="block">
       <span className={label}>{title}</span>
-      <input inputMode={list ? 'text' : decimal ? 'decimal' : 'numeric'} list={list} value={value} onChange={e => onChange(e.target.value)} className={`${smallInputCls} tabular-nums`} />
+      <input inputMode={text ? 'text' : decimal ? 'decimal' : 'numeric'} value={value} onChange={e => onChange(e.target.value)} className={`${smallInputCls} tabular-nums`} />
     </label>
   );
 }
 
 const errorLine = (text: string | false | undefined) => text && <p role="alert" className="text-center text-xs font-bold text-red-500">{text}</p>;
 
-function AddForm({ funds, onSave, onClose }: { funds: Fund[]; onSave: (e: TrustEntry) => void; onClose: () => void }) {
+function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose: () => void }) {
   const { t } = useLang();
   const [name, setName] = useSaved(`${FIELD}name`, '');
   const [amountText, setAmount] = useSaved(`${FIELD}amount`, '');
@@ -72,8 +72,7 @@ function AddForm({ funds, onSave, onClose }: { funds: Fund[]; onSave: (e: TrustE
       <div className="space-y-3">
         <AccountSelect {...bank} />
         <Chips title={t('trust.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />
-        <Field title={t('trust.name')} value={name} onChange={setName} list="trust-names" />
-        <datalist id="trust-names">{funds.map(f => <option key={f.key} value={f.symbol} />)}</datalist>
+        <Field title={t('trust.name')} value={name} onChange={setName} text />
         <BigInput title={`${t('bank.amount')} (${bank.region === 'vn' ? 'VND' : 'SGD'})`} inputMode={bank.region === 'vn' ? 'numeric' : 'decimal'} value={amountText} onChange={e => setAmount(e.target.value)} />
         <Field title={t('trust.units')} value={unitText} onChange={setUnits} />
         <div>
@@ -276,7 +275,7 @@ export function TrustScreen() {
           ))}
         </div>
       </div>
-      {form?.type === 'add' && <AddForm funds={funds} onClose={() => setForm(null)} onSave={save} />}
+      {form?.type === 'add' && <AddForm onClose={() => setForm(null)} onSave={save} />}
       {form?.type === 'nav' && fund && <RateForm fund={fund} onClose={() => setForm(null)} onSave={save} />}
       {form?.type === 'withdraw' && fund && <WithdrawForm fund={fund} onClose={() => setForm(null)} onSave={save} />}
     </>
