@@ -131,7 +131,7 @@ function YesNo({ title, value, onChange }: { title: string; value: boolean; onCh
 function AccountHero({ account, value, region }: { account: BankAccount; value: number; region: Region }) {
   const bank = bankOf(account.bankId);
   return (
-    <div style={glowOf(account.bankId)} className={`flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-3 ${cardShadow}`}>
+    <div className="flex items-center gap-3 px-1">
       <Logo bank={bank} />
       <span className="flex-1 min-w-0 truncate text-sm font-extrabold text-app-text">{account.name || bank?.name}</span>
       <span className="text-sm font-extrabold tabular-nums text-app-text">{formatMoney(value, region)}</span>
@@ -505,50 +505,55 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
   const badDate = date < saving.date || date > today; // it cannot end before it started, or in the future
   const [credit, setCredit] = useSaved(`${FIELD}credit`, true);
   const rate = /^0*$/.test(text.trim()) ? 0 : parseRate(text);
-  const interest = !byRate ? parseInterest(text, region)
+  // money kept out of the account: the interest changes nothing, so it is not asked
+  const interest = !credit ? 0 : !byRate ? parseInterest(text, region)
     : rate === null ? null : interestForDays(saving.amount, rate, saving.date, date, region);
 
   return (
     <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badDate && onSave({ date, interest, noCredit: credit ? undefined : true })} className={primaryBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        <div className="flex justify-between text-sm font-extrabold text-app-text">
-          <span>{t('bank.months', { n: saving.months })} · {t('bank.perYear', { rate: saving.rate })}</span>
-          <span className="tabular-nums">{formatMoney(saving.amount, region)}</span>
+        <div className="text-center">
+          <p className="text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(saving.amount, region)}</p>
+          <p className="text-xs font-bold text-textMuted">{t('bank.months', { n: saving.months })} · {t('bank.perYear', { rate: saving.rate })}</p>
         </div>
+        <YesNo title={t('bank.credit')} value={credit} onChange={setCredit} />
+        {!credit && (
+          <p role="alert" className="text-xs font-bold text-red-500">
+            {t('bank.notCredited', { amount: formatMoney(saving.amount, region) })}
+          </p>
+        )}
         <div>
           <span className={label}>{t('eat.date')}</span>
           <DateInput compact value={date} onChange={setDate} />
           {badDate && <p role="alert" className="mt-1 text-center text-xs font-bold text-red-500">{t('bank.badCloseDate')}</p>}
         </div>
-        <div>
-          <span className={label}>{t('bank.received')}</span>
-          <div role="group" aria-label={t('bank.received')} className="mb-2 grid grid-cols-2 gap-2">
-            {[false, true].map(v => (
-              // the typed number means something else after a switch, so it starts again
-              <button key={String(v)} type="button" aria-pressed={byRate === v} onClick={() => { if (byRate !== v) { setByRate(v); setText('0'); } }} className={`min-h-10 px-2 rounded-full border text-xs font-extrabold active:scale-95 transition ${byRate === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
-                {t(v ? 'bank.byRate' : 'bank.amount')}
-              </button>
-            ))}
-          </div>
-          <label className="block">
-            <span className={label}>{byRate ? t('bank.rate') : `${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`}</span>
-            <input inputMode={byRate || region === 'sg' ? 'decimal' : 'numeric'} value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
-          </label>
-          {byRate && interest !== null && <span className="block mt-1 text-sm font-bold text-peachDark">+{formatMoney(interest, region)}</span>}
-        </div>
-        {interest === null ? (
-          <p role="alert" className="text-center text-xs font-bold text-red-500">{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</p>
-        ) : (
-          <div className="flex justify-between text-sm font-bold">
-            <span className="text-textMuted">{t('bank.payout')}</span>
-            <span className="tabular-nums text-peachDark">{formatMoney(total([saving, { ...saving, amount: interest }]), region)}</span>
-          </div>
-        )}
-        <YesNo title={t('bank.credit')} value={credit} onChange={setCredit} />
-        {!credit && (
-          <p role="alert" className="text-xs font-bold text-red-500">
-            {t('bank.notCredited', { amount: formatMoney(total([saving, { ...saving, amount: interest ?? 0 }]), region) })}
-          </p>
+        {credit && (
+          <>
+            <div>
+              <span className={label}>{t('bank.received')}</span>
+              <div role="group" aria-label={t('bank.received')} className="mb-2 grid grid-cols-2 gap-2">
+                {[false, true].map(v => (
+                  // the typed number means something else after a switch, so it starts again
+                  <button key={String(v)} type="button" aria-pressed={byRate === v} onClick={() => { if (byRate !== v) { setByRate(v); setText('0'); } }} className={`min-h-10 px-2 rounded-full border text-xs font-extrabold active:scale-95 transition ${byRate === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight bg-surface text-textMuted'}`}>
+                    {t(v ? 'bank.byRate' : 'bank.amount')}
+                  </button>
+                ))}
+              </div>
+              <label className="block">
+                <span className={label}>{byRate ? t('bank.rate') : `${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`}</span>
+                <input inputMode={byRate || region === 'sg' ? 'decimal' : 'numeric'} value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
+              </label>
+              {byRate && interest !== null && <span className="block mt-1 text-sm font-bold text-peachDark">+{formatMoney(interest, region)}</span>}
+            </div>
+            {interest === null ? (
+              <p role="alert" className="text-center text-xs font-bold text-red-500">{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</p>
+            ) : (
+              <div className="flex justify-between text-sm font-bold">
+                <span className="text-textMuted">{t('bank.payout')}</span>
+                <span className="tabular-nums text-peachDark">{formatMoney(total([saving, { ...saving, amount: interest }]), region)}</span>
+              </div>
+            )}
+          </>
         )}
       </div>
     </FullPageForm>

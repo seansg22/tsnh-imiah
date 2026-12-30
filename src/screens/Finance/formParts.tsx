@@ -1,6 +1,6 @@
 // pieces shared by the Finance money forms
 import type { InputHTMLAttributes } from 'react';
-import { Landmark } from 'lucide-react';
+import { Landmark, Pencil } from 'lucide-react';
 import type { Bank } from '../../data/banks';
 
 export const label = 'block mb-1 text-sm font-extrabold text-app-text';
@@ -34,9 +34,9 @@ export function Chips<T extends string | number>({ title, options, value, onChan
 // the one number the form is about, typed large
 export function BigInput({ title, preview, ...input }: InputHTMLAttributes<HTMLInputElement> & { title: string; preview?: string }) {
   return (
-    <div className="rounded-2xl border border-peachLight bg-peachLight/50 px-4 py-4 text-center">
+    <div className="rounded-2xl border border-peachLight bg-cream px-4 py-4 text-center focus-within:border-peachDark">
       <label className="block">
-        <span className="text-xs font-extrabold uppercase text-textMuted">{title}</span>
+        <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase text-textMuted">{title}<Pencil size={12} strokeWidth={2.6} aria-hidden className="text-peachDark" /></span>
         <input {...input} placeholder="0" className="w-full bg-transparent text-center text-4xl font-extrabold tabular-nums text-app-text placeholder:text-textMuted outline-none" />
       </label>
       {preview && <p className="text-sm font-bold text-peachDark">{preview}</p>}
@@ -47,9 +47,9 @@ export function BigInput({ title, preview, ...input }: InputHTMLAttributes<HTMLI
 // the number the form leads to, set apart from the inputs
 export function Result({ title, value }: { title: string; value: string }) {
   return (
-    <div className="fade-in rounded-2xl border border-dashed border-peachDark px-4 py-3 text-center">
-      <p className="text-xs font-bold text-textMuted">{title}</p>
-      <p className="text-2xl font-extrabold tabular-nums text-peachDark">{value}</p>
+    <div className="fade-in flex items-center justify-between gap-2 px-1">
+      <p className="text-sm font-bold text-textMuted">{title}</p>
+      <p className="text-lg font-extrabold tabular-nums text-peachDark">{value}</p>
     </div>
   );
 }
