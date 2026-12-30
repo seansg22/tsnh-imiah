@@ -95,7 +95,8 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - Company shares only: always SE on NYSE, in USD (`COMPANY`), no stock picker. Add saves a grant (total, grant date, years, months per batch) as one entry per batch (`grantBatches`), each with `grant`.
 - A grant batch with no `price` is unvested, even past its date (`isPending`): today's price is shown as an estimate, and a Vest button on the history row asks for price and shares received.
 - History has a row per grant (on its grant day) and per batch. No separate card for a grant.
-- A grant's row deletes it as a whole (not once a part is sold) and edits it before any batch is confirmed.
+- A grant's row edits or deletes it as a whole, only before any batch is confirmed (vested or sold).
+- A record's Edit changes its price only. Deleting a sale asks on a full page (`SaleDelete`) that shows the money taken back.
 - Entries saved before grants have no `grant`: no `price` means the API price (`vestPriceOf`), and they vest by date on their own.
 - Vested shares are pooled per stock and sold by number of shares, oldest first (`sellRsus`).
 - A sale with "Deduct from current RSUs" No is saved as its own sold entry with `noDeduct`: history (and the account, if picked) only, held shares unchanged.

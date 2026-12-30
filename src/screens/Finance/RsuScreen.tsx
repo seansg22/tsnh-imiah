@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
-import { Banknote, Check, Clock, Gift, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Banknote, Check, ChevronRight, Clock, Gift, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
@@ -11,59 +11,18 @@ import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
-import { parseAmount } from '../../lib/financeBank';
-import { getPrices, grantBatches, isPending, isVested, loadRsus, RSU_KEY, rsuHistory, sellRsus, undoSales, stockMoney, vestPriceOf, type Grant, type Price, type Rsu } from '../../lib/financeStock';
+import { balance, formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
+import { BANKS } from '../../data/banks';
+import { getPrices, grantBatches, isPending, isVested, loadHoldings, loadRsus, RSU_KEY, rsuHistory, sellRsus, undoSales, stockMoney, tradesOf, vestPriceOf, type Grant, type Price, type Rsu } from '../../lib/financeStock';
 import { priceString, useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
-import { BigInput, Chips, label } from './formParts';
+import { BigInput, Chips, label, Logo } from './formParts';
 
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 // the only company that gives RSUs; priced in USD
 const COMPANY = { market: 'nyse', symbol: 'SE' } as const;
 const today = () => dateValue(new Date().toISOString());
 const shareCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
-
-function RsuForm({ rsu, onSave, onClose }: { rsu: Rsu; onSave: (r: Rsu) => void; onClose: () => void }) {
-  const { t } = useLang();
-  const stock = rsu; // an entry saved before keeps its stock
-  const [text, setText] = useSaved(`${FIELD}text`, String(rsu.shares));
-  const [date, setDate] = useSaved(`${FIELD}date`, rsu.date);
-  const [tried, setTried] = useState(false);
-  const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, rsu.price === undefined ? null : String(rsu.price)); // null: show the suggestion
-  const region = stock.market === 'hose' ? 'vn' : 'sg';
-  const dayPrice = useDayPrice(stock.market, stock.symbol, date);
-  const priceText = typedPrice ?? priceString(dayPrice, stock.market);
-  const price = parseAmount(priceText, region);
-  const shares = parseAmount(text, 'sg'); // 'sg' allows a fraction
-  // no new future vests; one saved before can keep its date
-  const badDate = date > today() && date !== rsu.date;
-  const error = !tried ? null : !shares ? 'rsu.needCount' : badDate ? 'stock.badDate' : !price ? 'stock.needPrice' : null;
-  const year = new Date().getFullYear();
-
-  function save() {
-    setTried(true);
-    if (!shares || badDate || !price) return;
-    onSave({ id: rsu.id, market: stock.market, symbol: stock.symbol, shares, date, price: typedPrice === null ? undefined : price });
-  }
-
-  return (
-    <FullPageForm title={t('rsu.edit')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
-      <div className="space-y-3">
-        <BigInput title={t('rsu.count')} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
-        <p className="text-center text-xs text-textMuted">{t('rsu.hint')}</p>
-        <div>
-          <span className={label}>{t('rsu.vestDate')}</span>
-          <DateInput compact value={date} onChange={setDate} min={`${year - 10}-01-01`} max={rsu.date > today() ? rsu.date : today()} />
-        </div>
-        <label className="block">
-          <span className={label}>{t('rsu.vestPrice')}{` (${region === 'vn' ? 'VND' : 'USD'})`}</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
-        {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
-      </div>
-    </FullPageForm>
-  );
-}
 
 function GrantForm({ grant, onSave, onClose }: { grant?: Grant; onSave: (batches: Rsu[]) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -101,31 +60,37 @@ function GrantForm({ grant, onSave, onClose }: { grant?: Grant; onSave: (batches
   );
 }
 
-// the real numbers of a grant batch, typed once it has vested
-function VestForm({ rsu, onSave, onClose }: { rsu: Rsu; onSave: (r: Rsu) => void; onClose: () => void }) {
+// the real numbers of a grant batch, typed once it has vested. A saved record can only change its price
+function VestForm({ rsu, priceOnly, onSave, onClose }: { rsu: Rsu; priceOnly?: boolean; onSave: (r: Rsu) => void; onClose: () => void }) {
   const { t } = useLang();
   const [text, setText] = useSaved(`${FIELD}text`, String(rsu.shares));
   const [typedPrice, setTypedPrice] = useSaved<string | null>(`${FIELD}typedPrice`, rsu.price === undefined ? null : String(rsu.price));
   const [tried, setTried] = useState(false);
   const dayPrice = useDayPrice(rsu.market, rsu.symbol, rsu.date);
   const priceText = typedPrice ?? priceString(dayPrice, rsu.market);
-  const price = parseAmount(priceText, 'sg');
+  const region = rsu.market === 'hose' ? 'vn' : 'sg';
+  const price = parseAmount(priceText, region);
   const shares = parseAmount(text, 'sg');
   const error = !tried ? null : !shares ? 'rsu.needCount' : !price ? 'stock.needPrice' : null;
 
   function save() {
     setTried(true);
-    if (shares && price) onSave({ ...rsu, shares, price });
+    // an untouched price stays unset on an old record, so it keeps following the API price
+    if (shares && price) onSave({ ...rsu, shares, price: priceOnly && typedPrice === null ? rsu.price : price });
   }
 
   return (
-    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
+    <FullPageForm title={t(priceOnly ? 'rsu.edit' : 'rsu.vest')} onClose={onClose} footer={<button onClick={save} className={primaryBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        <BigInput title={t('rsu.count')} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
-        <p className="text-center text-xs text-textMuted">{t('rsu.hint')}</p>
+        {!priceOnly && (
+          <>
+            <BigInput title={t('rsu.count')} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
+            <p className="text-center text-xs text-textMuted">{t('rsu.hint')}</p>
+          </>
+        )}
         <label className="block">
-          <span className={label}>{t('rsu.vestPrice')} (USD)</span>
-          <input inputMode="decimal" value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+          <span className={label}>{t('rsu.vestPrice')} ({region === 'vn' ? 'VND' : 'USD'})</span>
+          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
         </label>
         {error && <p role="alert" className="text-center text-xs font-bold text-red-500">{t(error)}</p>}
       </div>
@@ -190,17 +155,94 @@ function PoolCard({ rsus, prices, onAdd, onSell }: { rsus: Rsu[]; prices: Record
   );
 }
 
+// deleting a sale: shows what comes back, and the money taken out of the account it was paid into
+function SaleDelete({ sales, onConfirm, onClose }: { sales: Rsu[]; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useLang();
+  const { sold, market } = sales[0];
+  const shares = sales.reduce((n, r) => n + r.shares, 0);
+  const returned = sales.reduce((n, r) => (r.noDeduct ? n : n + r.shares), 0);
+  const lots = loadHoldings();
+  const refunds = loadAccounts().flatMap(a => {
+    const bank = BANKS.find(b => b.id === a.bankId);
+    const amount = sales.reduce((n, r) => (r.sold?.accountId === a.id ? n + (r.sold.received ?? 0) : n), 0);
+    return bank && amount ? [{ id: a.id, bank, name: a.name || bank.name, region: bank.region, amount, now: balance(a, tradesOf(lots, a.id)) }] : [];
+  });
+  return (
+    <FullPageForm title={t('rsu.deleteSale')} onClose={onClose} footer={
+      <button onClick={onConfirm} className="w-full h-11 bg-red-500 text-white text-sm font-extrabold flex items-center justify-center gap-2 active:scale-95 transition-transform">
+        <Trash2 size={16} strokeWidth={2.4} />
+        {t('confirm.delete')}
+      </button>
+    }>
+      <div className="flex flex-col items-center pt-4 text-center">
+        <span className="size-20 rounded-full bg-red-500/10 flex items-center justify-center">
+          <span className="size-14 rounded-full bg-red-500 text-white flex items-center justify-center shadow-xl shadow-red-500/50">
+            <Undo2 size={28} strokeWidth={2.4} />
+          </span>
+        </span>
+        <p className="mt-3 text-4xl font-extrabold tabular-nums text-app-text">{returned > 0 && '+'}{shareCount(returned || shares)} RSU</p>
+        <p className="text-sm font-bold text-peachDark">{t(returned > 0 ? 'rsu.sharesBack' : 'rsu.count')}</p>
+        {sold && (
+          <p className="mt-3 rounded-full border border-peachLight bg-surface px-3 py-1.5 text-xs font-bold tabular-nums text-textMuted">
+            {sales[0].symbol} · {t('stock.sold')} {format(parseISO(sold.date), 'dd/MM/yyyy')} · {stockMoney(sold.price, market)}
+          </p>
+        )}
+      </div>
+      {refunds.map(r => (
+        <div key={r.id} className={`bg-surface border border-peachLight rounded-2xl overflow-hidden ${cardShadow}`}>
+          <div className="flex items-center gap-2 px-4 py-3">
+            <Logo bank={r.bank} />
+            <span className="flex-1 min-w-0 truncate text-sm font-extrabold text-app-text">{r.name}</span>
+            <span className="text-right">
+              <span className="block text-base font-extrabold tabular-nums text-red-500">-{formatMoney(r.amount, r.region)}</span>
+              <span className="block text-xs text-textMuted">{t('rsu.takenBack')}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 border-t border-dashed border-peachLight px-4 py-3 tabular-nums">
+            <span className="flex-1 min-w-0">
+              <span className="block text-xs text-textMuted">{t('rsu.balanceNow')}</span>
+              <span className="block text-sm font-bold text-textMuted">{formatMoney(r.now, r.region)}</span>
+            </span>
+            <ArrowRight size={16} className="shrink-0 text-textMuted" />
+            <span className="flex-1 min-w-0 text-right">
+              <span className="block text-xs text-textMuted">{t('rsu.balanceAfter')}</span>
+              <span className="block text-base font-extrabold text-app-text">{formatMoney(r.now - r.amount, r.region)}</span>
+            </span>
+          </div>
+        </div>
+      ))}
+      {refunds.length === 0 && <p className="rounded-2xl border border-dashed border-peachLight px-4 py-3 text-center text-sm text-textMuted">{t('rsu.noRefund')}</p>}
+      <p className="text-center text-xs font-bold text-red-500">{t('confirm.deleteHint')}</p>
+    </FullPageForm>
+  );
+}
+
 type Row = ReturnType<typeof rsuHistory>[number];
 type Status = 'granted' | 'sold' | 'unvested' | 'vested';
 const statusOf = ({ granted, sell, rsus }: Row): Status => (granted ? 'granted' : sell ? 'sold' : isVested(rsus[0], today()) ? 'vested' : 'unvested');
 const STATUS_TEXT = { unvested: 'rsu.unvested', vested: 'rsu.vested', granted: 'rsu.granted', sold: 'stock.sold' } as const;
 
 // tap a row for its actions. A vest that has parts sold has none: delete the sale first.
-// A grant's own row deletes it as a whole (not once a part is sold) and edits it before any batch is confirmed
+// one color per status, so a row's type shows before reading it
+const LOOK = {
+  granted: { Icon: Gift, card: 'bg-chart4/15 border-chart4/40', dot: 'bg-chart4', text: 'text-chart4' },
+  sold: { Icon: Banknote, card: 'bg-chart1/15 border-chart1/40', dot: 'bg-chart1', text: 'text-chart1' },
+  unvested: { Icon: Clock, card: 'bg-textMuted/10 border-textMuted/30', dot: 'bg-textMuted/60', text: 'text-textMuted' },
+  vested: { Icon: Check, card: 'bg-chart2/15 border-chart2/40', dot: 'bg-chart2', text: 'text-chart2' },
+} as const;
+
+// A grant's own row edits or deletes it as a whole, only before any batch is confirmed (a sold one always is)
 function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }: { rows: ReturnType<typeof rsuHistory>; prices: Record<string, Price[]>; onVest: (id: string) => void; onEditGrant: (grantId: string) => void; onEdit: (ids: string[]) => void; onDelete: (ids: string[]) => void; onUndo: (ids: string[]) => void }) {
   const { t, lang } = useLang();
   const [openRow, setOpenRow] = useState('');
   const [filter, setFilter] = useState<Status | 'all'>('all');
+  const [linked, setLinked] = useState(''); // grant id a batch's link jumped to: scrolled into view and ringed for a moment
+  useEffect(() => {
+    if (!linked) return;
+    document.getElementById(`grant-${linked}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const timer = setTimeout(() => setLinked(''), 2000);
+    return () => clearTimeout(timer);
+  }, [linked]);
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short' });
   const action = 'flex items-center gap-1.5 rounded-full border border-peachLight px-3 py-1.5 text-xs font-bold text-app-text active:scale-95 transition-transform';
   // the unvested filter is a to-do list: only batches that can be confirmed now
@@ -216,7 +258,7 @@ function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }
       {years.map(year => (
         <div key={year}>
           <p className="mt-3 mb-1 text-xs font-bold text-textMuted">{year}</p>
-          <div className={`bg-surface border border-peachLight rounded-2xl divide-y divide-peachLight ${cardShadow}`}>
+          <div className="flex flex-col gap-1.5">
             {shown.filter(r => r.date.startsWith(year)).map(row => {
               const { key, date, sell, granted, rsus } = row;
               const { grant } = rsus[0];
@@ -231,30 +273,28 @@ function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }
               const list = prices[rsus[0].id];
               // not vested yet: today's price, only as an estimate
               const price = sold?.price ?? (list && (unvested ? rsus[0].price ?? list[list.length - 1].price : vestPriceOf(rsus[0], list)));
-              // a batch to confirm has its button instead of actions
-              const locked = !sell && !granted && (pending || rsus.some(r => r.sold));
+              // no actions: a batch to confirm has its button instead, and a grant is fixed once a batch vested
+              const locked = granted ? left.length < rsus.length : !sell && (pending || rsus.some(r => r.sold));
               const about = (unvested && !rsus[0].price) || granted ? '~' : '';
               // a grant row shows what is still to come, at today's price
               const value = granted ? (left.length && list ? left.reduce((n, r) => n + r.shares, 0) * list[list.length - 1].price : 0) : price ? shares * price : 0;
               const open = openRow === key;
-              // one icon and color per status
-              const [Icon, tone] = granted ? [Gift, 'bg-peachDark/15 text-peachDark']
-                : sell ? [Banknote, 'bg-textMuted/20 text-app-text']
-                : unvested ? [Clock, 'border border-textMuted/40 text-textMuted']
-                : [Check, 'bg-peachDark text-pageBottom'];
+              // a sale can take shares from several grants: one link each
+              const sources = granted ? [] : [...new Map(rsus.flatMap(r => (r.grant ? [[r.grant.id, r.grant] as const] : []))).values()];
+              const { Icon, card, dot, text } = LOOK[status];
               return (
-                <div key={key} className="px-3">
+                <div key={key} id={granted ? `grant-${grant!.id}` : undefined} className={`rounded-2xl border px-3 transition-shadow ${card} ${granted && linked === grant!.id ? 'ring-2 ring-chart4' : ''}`}>
                   <div className="flex items-center gap-2">
                   <button disabled={locked} aria-expanded={locked ? undefined : open} onClick={() => setOpenRow(open ? '' : key)} className="flex-1 min-w-0 flex items-center gap-2.5 py-2 text-left">
-                    <span className={`size-7 shrink-0 rounded-full flex items-center justify-center ${tone}`}>
+                    <span className={`size-7 shrink-0 rounded-full flex items-center justify-center text-white ${dot}`}>
                       <Icon size={14} strokeWidth={2.4} />
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-bold text-app-text">{t(STATUS_TEXT[status])}</span>
+                      <span className={`block text-sm font-extrabold ${text}`}>{t(STATUS_TEXT[status])}</span>
                       <span className="block text-xs text-textMuted">{day(date)}{granted ? ` · ${t('rsu.vested')} ${shareCount(grant!.shares - left.reduce((n, r) => n + r.shares, 0))}` : !unvested && !!price && ` · ${stockMoney(price, rsus[0].market)}`}</span>
                     </span>
                     <span className="text-right tabular-nums">
-                      <span className={`block text-sm font-extrabold ${sell ? 'text-app-text' : unvested || granted ? 'text-textMuted' : 'text-peachDark'}`}>{sell ? '-' : granted ? '' : '+'}{shareCount(shares)} RSU</span>
+                      <span className={`block text-sm font-extrabold ${unvested || granted ? 'text-textMuted' : 'text-app-text'}`}>{sell ? '-' : granted ? '' : '+'}{shareCount(shares)} RSU</span>
                       {!!value && <span className="block text-xs text-textMuted">{about}{stockMoney(value, rsus[0].market)}</span>}
                     </span>
                   </button>
@@ -262,28 +302,29 @@ function History({ rows, prices, onVest, onEditGrant, onEdit, onDelete, onUndo }
                     <button disabled={!due} onClick={() => onVest(rsus[0].id)} className="shrink-0 rounded-full bg-peachDark px-3 py-1.5 text-[11px] font-extrabold text-pageBottom disabled:opacity-40 active:scale-95 transition-transform">{t('rsu.vest')}</button>
                   )}
                   </div>
+                  {/* ties a batch or a sale to the grants it came from */}
+                  {sources.map(g => (
+                    <button key={g.id} onClick={() => { setFilter('all'); setLinked(g.id); }} className="w-full flex items-center justify-end gap-1.5 pb-2 text-[11px] text-textMuted active:opacity-60">
+                      <span>{t('rsu.fromGrant', { date: format(parseISO(g.date), 'dd/MM/yyyy') })}{sources.length > 1 && ` · ${shareCount(rsus.reduce((n, r) => (r.grant?.id === g.id ? n + r.shares : n), 0))} RSU`}</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  ))}
                   {open && !locked && (
                     <div className="flex flex-wrap justify-end gap-2 pb-2">
-                      {!sell && !granted && !grant && (
+                      {!sell && !granted && (
                         <button onClick={() => onEdit(ids)} className={action}>
                           <Pencil size={14} />
                           {t('rsu.edit')}
                         </button>
                       )}
-                      {grant && !sell && !granted && (
-                        <button onClick={() => onVest(rsus[0].id)} className={action}>
-                          <Pencil size={14} />
-                          {t('rsu.edit')}
-                        </button>
-                      )}
-                      {granted && left.length === rsus.length && (
+                      {granted && (
                         <button onClick={() => onEditGrant(grant!.id)} className={action}>
                           <Pencil size={14} />
                           {t('rsu.editGrant')}
                         </button>
                       )}
                       {/* a confirmed batch goes with its grant, from the grant's row */}
-                      {(sell || !grant || (granted && !rsus.some(r => r.sold))) && (
+                      {(sell || !grant || granted) && (
                         <button onClick={() => (sell ? onUndo : onDelete)(ids)} className={action}>
                           <Trash2 size={14} />
                           {t(granted ? 'rsu.deleteGrant' : 'eat.delete')}
@@ -316,7 +357,7 @@ export function RsuScreen() {
   const [rsus, setRsus] = useState(loadRsus);
   const [prices, setPrices] = useState<Record<string, Price[]>>({});
   const [form, setForm] = useSavedForm<{ type: 'add' } | { type: 'grant'; grantId: string } | { type: 'vest'; id: string } | { type: 'edit'; ids: string[] } | { type: 'sell'; key: string }>('rsu.form');
-  // undo: deleting a sale gives its shares back instead of removing them
+  // undo: deleting a sale gives its shares back instead of removing them, and asks on its own full page
   const [deleting, setDeleting] = useState<{ ids: string[]; undo?: boolean } | null>(null);
 
   // a cloud sync may change the saved data while this page is open
@@ -347,8 +388,8 @@ export function RsuScreen() {
   const open = [...rsus].sort((a, b) => a.date.localeCompare(b.date)).filter(r => !r.sold);
   const pools = groupBy(open.filter(r => isVested(r, today())), r => `${r.market}|${r.symbol}`);
   const history = rsuHistory(rsus);
-  // the rows of a restored form. An edit of several rows (parts of one vest) shows their sum
-  const editing = form?.type === 'edit' ? rsus.filter(r => form.ids.includes(r.id) && !r.sold) : [];
+  // the rows of a restored form. An edit of several rows (parts of one vest) sets one price on all
+  const editing = form?.type === 'edit' ? rsus.find(r => form.ids.includes(r.id) && !r.sold) : undefined;
   const vesting = form?.type === 'vest' ? rsus.find(r => r.id === form.id && !r.sold) : undefined;
   const granting = form?.type === 'grant' ? rsus.find(r => r.grant?.id === form.grantId)?.grant : undefined;
   const selling = form?.type === 'sell' ? pools.find(([key]) => key === form.key)?.[1] : undefined;
@@ -374,11 +415,17 @@ export function RsuScreen() {
           {history.length > 0 && <History rows={history} prices={prices} onVest={id => setForm({ type: 'vest', id })} onEditGrant={grantId => setForm({ type: 'grant', grantId })} onEdit={ids => setForm({ type: 'edit', ids })} onDelete={ids => setDeleting({ ids })} onUndo={ids => setDeleting({ ids, undo: true })} />}
         </div>
       </div>
-      {deleting && (
+      {deleting?.undo && (
+        <SaleDelete
+          sales={rsus.filter(r => deleting.ids.includes(r.id))}
+          onConfirm={() => { update(list => undoSales(list, deleting.ids)); setDeleting(null); }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {deleting && !deleting.undo && (
         <ConfirmDialog
           onConfirm={() => {
-            const { ids, undo } = deleting;
-            update(list => (undo ? undoSales(list, ids) : list.filter(x => !ids.includes(x.id))));
+            update(list => list.filter(x => !deleting.ids.includes(x.id)));
             setDeleting(null);
           }}
           onCancel={() => setDeleting(null)}
@@ -387,7 +434,7 @@ export function RsuScreen() {
       {form?.type === 'add' && <GrantForm onClose={() => setForm(null)} onSave={batches => update(list => [...list, ...batches])} />}
       {granting && <GrantForm grant={granting} onClose={() => setForm(null)} onSave={batches => update(list => [...list.filter(x => x.grant?.id !== granting.id), ...batches])} />}
       {vesting && <VestForm rsu={vesting} onClose={() => setForm(null)} onSave={r => update(list => list.map(x => (x.id === r.id ? r : x)))} />}
-      {form?.type === 'edit' && editing.length > 0 && <RsuForm rsu={{ ...editing[0], shares: editing.reduce((n, r) => n + r.shares, 0) }} onClose={() => setForm(null)} onSave={r => update(list => list.flatMap(x => (x.id === r.id ? [r] : form.ids.includes(x.id) ? [] : [x])))} />}
+      {form?.type === 'edit' && editing && <VestForm rsu={editing} priceOnly onClose={() => setForm(null)} onSave={r => update(list => list.map(x => (form.ids.includes(x.id) ? { ...x, price: r.price } : x)))} />}
       {selling && (() => {
         const [first] = selling;
         const ownedAt = (date: string) => selling.reduce((n, r) => (r.date <= date ? n + r.shares : n), 0);
