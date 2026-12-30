@@ -121,3 +121,15 @@ export function searchBanks(q: string): Bank[] {
   const needle = plain(q.trim());
   return BANKS.filter(b => plain(`${b.name} ${b.full ?? ''}`).includes(needle));
 }
+
+// the balance after each day money moved, ending today. moves: signed amounts, in any order
+export function balanceSeries(moves: { date: string; amount: number }[], today: string) {
+  let cents = 0;
+  const byDay = new Map<string, number>();
+  for (const m of [...moves].sort((a, b) => a.date.localeCompare(b.date))) {
+    cents += Math.round(m.amount * 100);
+    byDay.set(m.date > today ? today : m.date, cents / 100); // a date ahead counts today, like the balance does
+  }
+  if (byDay.size) byDay.set(today, cents / 100);
+  return [...byDay].map(([date, value]) => ({ date, value }));
+}

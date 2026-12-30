@@ -156,3 +156,22 @@ export function overallOf({ accounts, lots, rsus, expenses = [], prices }: Data,
     events: events.sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
+
+// total assets as they stood at the end of a past day. price: a stock's price on that day
+export function assetsAt({ accounts, lots, rsus, expenses = [] }: Omit<Data, 'prices'>, date: string, rates: Rates, to: Currency, price: (x: Lot | Rsu) => number) {
+  const holding = (x: Lot | Rsu) => x.date <= date && !(x.sold && x.sold.date <= date);
+  let sum = 0;
+  for (const a of accounts) {
+    const then: BankAccount = {
+      ...a,
+      deposits: a.deposits.filter(d => d.date <= date),
+      // a saving closed later was still open on that day
+      savings: a.savings.filter(s => s.date <= date).map(s => (s.closed && s.closed.date > date ? { ...s, closed: undefined } : s)),
+    };
+    const money = balance(then, tradesOf([...lots, ...rsus, ...expenses], a.id).filter(x => x.date <= date)) + total(openSavings(then));
+    sum += exchange(money, bankCurrency(BANKS.find(b => b.id === a.bankId)?.region ?? 'sg'), to, rates);
+  }
+  for (const l of lots) if (holding(l) && l.price) sum += exchange((l.amount / l.price) * price(l), marketCurrency(l.market), to, rates);
+  for (const r of rsus) if (holding(r)) sum += exchange(r.shares * price(r), marketCurrency(r.market), to, rates);
+  return sum;
+}

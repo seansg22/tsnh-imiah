@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO, subDays, subMonths } from 'date-fns';
 import { ArrowLeftRight, CalendarClock, Gift, Info, PiggyBank, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
@@ -12,7 +12,8 @@ import { record } from '../../lib/history';
 import { formatMoney, loadAccounts, parseAmount } from '../../lib/financeBank';
 import { loadExpenses } from '../../lib/financeExpense';
 import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from '../../lib/financeStock';
-import { exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type MoneyEvent, type Rates } from '../../lib/financeOverall';
+import { assetsAt, exchange, loadRates, overallOf, priceKey, RATES_KEY, type Currency, type Line, type MoneyEvent, type Rates } from '../../lib/financeOverall';
+import { BalanceChart } from './BalanceChart';
 import { BigInput, Chips, Logo } from './formParts';
 
 type Shown = Currency | 'original'; // original: each amount in its own currency
@@ -190,7 +191,10 @@ async function withPrices({ accounts, lots, rsus, expenses }: ReturnType<typeof 
   const prices = Object.fromEntries(await Promise.all(held.map(async x => [priceKey(x), await price(x.market, x.symbol, now)] as const)));
   const priced = await Promise.all(lots.map(async l => (l.price ? l : { ...l, price: await price(l.market, l.symbol, l.date) })));
   const vested = await Promise.all(rsus.map(async r => (r.price ? r : { ...r, price: await price(r.market, r.symbol, r.date) })));
-  return { accounts, lots: priced, rsus: vested, expenses, prices };
+  // for the chart: today and the same day of each of the 12 months before, with every price since then
+  const dates = Array.from({ length: 13 }, (_, i) => format(subMonths(parseISO(now), 12 - i), 'yyyy-MM-dd'));
+  const series = Object.fromEntries(await Promise.all([...lots, ...rsus].map(async x => [priceKey(x), await getPrices(x.market, x.symbol, back(dates[0]), now)] as const)));
+  return { accounts, lots: priced, rsus: vested, expenses, prices, dates, series };
 }
 
 // part of the whole: each slice has its percentage next to it, the legend under the ring names it
@@ -305,6 +309,11 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
   const currency: Currency = picked === 'original' ? 'vnd' : picked;
   const o = data && overallOf(data, rates, now, currency, unsold);
   const show = (n: number) => money(n, currency);
+  // past points at today's rates; the last one is the total above. Months before there was anything are left out
+  const past = data && o && view === 'assets'
+    ? data.dates.map(date => ({ date, value: date === now ? o.total : assetsAt(data, date, rates, currency, x => priceOn(data.series[priceKey(x)], date)) }))
+    : [];
+  const history = past.slice(Math.max(0, past.findIndex(p => p.value !== 0)));
   const values = o ? PARTS.map(p => Math.max(0, o.assets[p.key])) : [];
   const sum = values.reduce((s, v) => s + v, 0);
   const day = (d: string) => new Date(`${d}T00:00`);
@@ -335,6 +344,7 @@ export function OverallScreen({ view }: { view: keyof typeof TITLES }) {
                 <SlidersHorizontal size={13} className="shrink-0 text-peachDark" />
                 <span className="tabular-nums">1 SGD = {formatMoney(rates.sgd, 'vn')} · 1 USD = {formatMoney(rates.usd, 'vn')}</span>
               </button>
+              <BalanceChart title={t('overall.chart')} points={history} format={show} />
               {sum > 0
                 ? <div className="-mb-2 mt-3"><Donut values={values} /></div>
                 : <EmptyState compact Icon={Wallet} title={t('overall.empty')} />}

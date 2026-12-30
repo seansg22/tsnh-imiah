@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount } from './financeBank';
-import { exchange, overallOf, type Data } from './financeOverall';
+import { assetsAt, exchange, overallOf, type Data } from './financeOverall';
 
 const rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
 const account: BankAccount = {
@@ -103,5 +103,22 @@ describe('overallOf', () => {
   it('converts through VND', () => {
     expect(exchange(10, 'usd', 'sgd', rates)).toBe(13);
     expect(exchange(2, 'sgd', 'vnd', rates)).toBe(40_000);
+  });
+});
+
+describe('assetsAt', () => {
+  const rates = { id: 'rates', sgd: 20_000, usd: 26_000 };
+  const data = {
+    accounts: [{ id: 'a', bankId: 'sg-dbs', name: 'A', deposits: [{ id: 'd', date: '2026-01-01', amount: 100 }], savings: [{ id: 's', date: '2026-02-01', amount: 40, rate: 10, months: 6, closed: { date: '2026-04-01', interest: 2 } }] }],
+    lots: [{ id: 'l', market: 'nyse' as const, symbol: 'SE', amount: 50, price: 10, date: '2026-03-01', sold: { date: '2026-05-01', price: 20 } }],
+    rsus: [],
+  };
+  const at = (date: string) => assetsAt(data, date, rates, 'sgd', () => 10);
+
+  it('counts only what had happened by that day', () => {
+    expect(at('2025-12-31')).toBe(0);
+    expect(at('2026-02-15')).toBe(100); // 60 in the account and 40 in saving
+    expect(at('2026-03-15')).toBe(100 + 50 * 1.3); // the stock is held, 1 USD = 1.3 SGD
+    expect(at('2026-06-01')).toBe(102); // saving closed with interest, stock sold to outside the app
   });
 });

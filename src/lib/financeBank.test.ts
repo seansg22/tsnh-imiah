@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BANKS } from '../data/banks';
-import { balance, interestForDays, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, updateBalance, closeMatured, convert, transfer } from './financeBank';
+import { balanceSeries, balance, interestForDays, loadAccounts, parseAmount, parseRate, splitAmount, parseInterest, openSavings, interestOf, maturityOf, searchBanks, updateBalance, closeMatured, convert, transfer } from './financeBank';
 
 describe('finance bank', () => {
   it('sums deposits without float drift', () => {
@@ -135,5 +135,15 @@ describe('transfer', () => {
     expect(balance(c)).toBe(100);
     // an unknown destination: money sent outside the app
     expect(balance(transfer([account('a')], 'a', 'other', 40, 40, '2026-02-01')[0])).toBe(60);
+  });
+});
+
+describe('balanceSeries', () => {
+  it('adds up the moves by day and runs to today', () => {
+    const moves = [{ date: '2026-03-01', amount: -0.2 }, { date: '2026-01-01', amount: 0.1 }, { date: '2026-03-01', amount: 0.5 }, { date: '2027-01-01', amount: 1 }];
+    expect(balanceSeries(moves, '2026-04-01')).toEqual([
+      { date: '2026-01-01', value: 0.1 }, { date: '2026-03-01', value: 0.4 }, { date: '2026-04-01', value: 1.4 },
+    ]);
+    expect(balanceSeries([], '2026-04-01')).toEqual([]);
   });
 });
