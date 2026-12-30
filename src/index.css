@@ -22,6 +22,7 @@
   --c-gloss: 255 255 255; /* WheelPicker highlight */
 }
 [data-theme='gym'] {
+  color-scheme: dark; /* dark system bars and native controls */
   --c-cream: 24 27 51;
   --c-peach: 200 100 220;
   --c-peachLight: 72 52 130;
@@ -40,6 +41,7 @@
 }
 
 [data-theme='finance'] {
+  color-scheme: dark; /* dark system bars and native controls */
   --c-cream: 24 26 20;
   --c-peach: 160 222 60;
   --c-peachLight: 52 62 28;

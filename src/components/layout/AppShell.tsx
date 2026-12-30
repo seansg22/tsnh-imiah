@@ -12,6 +12,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (theme) document.documentElement.dataset.theme = theme;
     else document.documentElement.removeAttribute('data-theme');
+    // the phone paints its own top bar with theme-color; IMIAH keeps the peach from index.html
+    const top = getComputedStyle(document.documentElement).getPropertyValue('--c-pageTop').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme ? `rgb(${top.split(' ').join(',')})` : '#FFAB76');
   }, [theme]);
 
   return (
