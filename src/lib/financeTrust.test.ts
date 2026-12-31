@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundsOf, parseUnits, type TrustEntry } from './financeTrust';
+import { fundsOf, parseUnits, type TrustEntry, inOrder } from './financeTrust';
 import { tradesOf } from './financeStock';
 
 const e = (kind: TrustEntry['kind'], date: string, units: number, amount: number, accountId?: string): TrustEntry =>
@@ -29,5 +29,18 @@ describe('unit trust', () => {
 
   it('parses units', () => {
     expect([parseUnits('91.34'), parseUnits('1,000'), parseUnits('0'), parseUnits('a')]).toEqual([91.34, 1000, null, null]);
+  });
+});
+
+describe('inOrder', () => {
+  const funds = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
+  const keys = (order: string[]) => inOrder(funds, order).map(f => f.key);
+
+  it('keeps data saved before there was an order', () => {
+    expect(keys([])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('follows the saved order, new funds last, gone funds ignored', () => {
+    expect(keys(['c', 'gone', 'a'])).toEqual(['c', 'a', 'b']);
   });
 });

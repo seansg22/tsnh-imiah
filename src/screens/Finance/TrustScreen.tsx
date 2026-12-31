@@ -5,12 +5,14 @@ import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
+import { SortableList } from '../../components/shared/SortableList';
+import { moved } from '../../lib/sortDrag';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { formatMoney, parseAmount } from '../../lib/financeBank';
-import { fundsOf, loadTrusts, parseUnits, TRUST_KEY, type TrustEntry } from '../../lib/financeTrust';
+import { fundsOf, inOrder, loadTrustOrder, loadTrusts, parseUnits, TRUST_KEY, TRUST_ORDER_KEY, type TrustEntry } from '../../lib/financeTrust';
 import type { Region } from '../../data/banks';
 import { AccountSelect } from './AccountSelect';
 import { useAccount } from './useAccount';
@@ -215,11 +217,12 @@ export function TrustScreen() {
   const [entries, setEntries] = useState(loadTrusts);
   const [form, setForm] = useSavedForm<{ type: 'add' | 'nav' | 'withdraw'; key?: string }>('trust.form');
 
+  const [order, setOrder] = useState(loadTrustOrder);
   const [openKeys, setOpenKeys] = useState<string[]>([]); // cards showing their buttons
 
   // a cloud sync may change the saved data while this page is open
   useEffect(() => {
-    const reload = () => setEntries(loadTrusts());
+    const reload = () => { setEntries(loadTrusts()); setOrder(loadTrustOrder()); };
     window.addEventListener(APPLIED_EVENT, reload);
     return () => window.removeEventListener(APPLIED_EVENT, reload);
   }, []);
@@ -234,7 +237,12 @@ export function TrustScreen() {
   }
   const save = (entry: TrustEntry) => update(list => [...list.filter(x => x.id !== entry.id), entry]);
 
-  const funds = fundsOf(entries);
+  const funds = inOrder(fundsOf(entries), order);
+  function reorder(from: number, to: number) {
+    const next = moved(funds.map(f => f.key), from, to);
+    try { localStorage.setItem(TRUST_ORDER_KEY, JSON.stringify(next)); } catch { /* private mode: it just won't persist */ }
+    setOrder(next);
+  }
   const fund = funds.find(f => f.key === form?.key);
   // one total per currency
   const totals = (['sg', 'vn'] as const).flatMap(region => {
@@ -270,9 +278,12 @@ export function TrustScreen() {
             </div>
           ))}
           {funds.length > 0 && <h2 className="mt-2 text-sm font-extrabold text-app-text">{t('trust.holding')}</h2>}
-          {funds.map(f => (
-            <FundCard key={f.key} fund={f} open={openKeys.includes(f.key)} onToggle={() => setOpenKeys(ks => (ks.includes(f.key) ? ks.filter(k => k !== f.key) : [...ks, f.key]))} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />
-          ))}
+          <SortableList
+            className="flex flex-col gap-3"
+            items={funds.map(f => ({ ...f, id: f.key }))}
+            onMove={reorder}
+            render={f => <FundCard fund={f} open={openKeys.includes(f.key)} onToggle={() => setOpenKeys(ks => (ks.includes(f.key) ? ks.filter(k => k !== f.key) : [...ks, f.key]))} onNav={() => setForm({ type: 'nav', key: f.key })} onWithdraw={() => setForm({ type: 'withdraw', key: f.key })} />}
+          />
         </div>
       </div>
       {form?.type === 'add' && <AddForm onClose={() => setForm(null)} onSave={save} />}

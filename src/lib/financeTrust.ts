@@ -15,6 +15,24 @@ export function loadTrusts(): TrustEntry[] {
   }
 }
 
+// the fund keys in the order the user dragged the cards into
+export const TRUST_ORDER_KEY = 'mom-trust-order';
+
+export function loadTrustOrder(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TRUST_ORDER_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+// funds not in the saved order (new ones, or nothing saved yet) keep their own order, after the others
+export function inOrder<T extends { key: string }>(funds: T[], order: string[]): T[] {
+  const rank = (f: T) => (order.includes(f.key) ? order.indexOf(f.key) : order.length);
+  return [...funds].sort((a, b) => rank(a) - rank(b));
+}
+
 export const fundKey = (e: Pick<TrustEntry, 'symbol' | 'region'>) => `${e.region}|${e.symbol}`;
 
 // units up to 4 decimals, "," groups thousands. null when not a clear positive number

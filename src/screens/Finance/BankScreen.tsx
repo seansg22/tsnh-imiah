@@ -7,6 +7,8 @@ import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
 import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
+import { SortableList } from '../../components/shared/SortableList';
+import { moved } from '../../lib/sortDrag';
 import { BANKS, glowOf, type Bank, type Region } from '../../data/banks';
 import { BalanceChart } from './BalanceChart';
 import { BigInput, Chips, label, Logo, FormHero, Result } from './formParts';
@@ -700,7 +702,13 @@ export function BankScreen() {
         </div>
         <div className="mt-4 flex flex-col gap-5">
           {accounts.length === 0 && <EmptyState Icon={Landmark} title={t('bank.empty')} hint={t('bank.emptyHint')} />}
-          {accounts.map(a => <AccountCard key={a.id} {...handlers(a)} onOpen={() => setOpenId(a.id)} />)}
+          <SortableList
+            className="flex flex-col gap-5"
+            items={accounts}
+            // by id on the fresh list: a sync may have changed it during the drag
+            onMove={(from, to) => update(list => moved(list, list.findIndex(a => a.id === accounts[from].id), list.findIndex(a => a.id === accounts[to].id)))}
+            render={a => <AccountCard {...handlers(a)} onOpen={() => setOpenId(a.id)} />}
+          />
         </div>
       </div>
       {/* before the forms: they are portals too, and the later one is on top */}

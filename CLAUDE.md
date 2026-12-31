@@ -75,6 +75,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 ### Bank (`mom-bank-accounts`, `financeBank.ts`)
 
 - Actions: Update balance, Transfer, Move to saving. Bank list in `src/data/banks.ts`, logos in `public/banks/`.
+- Cards are reordered by drag and drop (`SortableList`: long press on touch, plain drag with a mouse). The order is the saved list order; it is not in the history log.
 - Update balance: the user types what the bank shows. The difference from the app balance is saved as an `adjust` deposit (`updateBalance`), may be 0 or negative. One per day per account: typing again the same day replaces it.
 - Transfer goes to another account or to Other (money only leaves). Between regions it uses a VND-per-SGD rate. It is saved as a minus and a plus `transfer` deposit.
 - A saving is taken from the balance unless "Deduct from account" is No (`noDeduct`; closing it still pays into the account). It can be closed early with the interest received; "Add to account" No keeps that money out (`closed.noCredit`).
@@ -107,6 +108,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - One list of entries: `buy` (money paid, units), `sell` (withdraw: money got, units), `nav` (price per unit). Cards are computed from it (`fundsOf`), with average cost.
 - `accountId` is set only when the money moves in a bank account (read by `tradesOf`). `region` is the currency.
 - No history list or delete on the page (not wanted). Every change is still logged.
+- Cards are reordered by drag and drop (`SortableList`). The order is saved as fund keys in `mom-trust-order` (`inOrder`), not in the history log.
 - The user types the profit or loss in % (one `nav` per day, saved as the unit price that gives it: average cost x (1 + rate)); a buy or withdraw also sets the latest price.
 - Overall shows funds as their own part: `trust` in assets (`chart5`), `trustGain` in income (withdraw profit of the last 12 months; unsold too when ticked).
 - No line charts on the Unit Trust page (not wanted). Every other Finance line chart is `BalanceChart`.
