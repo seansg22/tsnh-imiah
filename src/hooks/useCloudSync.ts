@@ -1,23 +1,29 @@
 import { useEffect } from 'react';
-import { getAccount, isAuto, isEnabled, sync } from '../lib/cloudSync';
+import { getAccount, hasLocalChanges, isAuto, isEnabled, sync } from '../lib/cloudSync';
 
-const INTERVAL_MS = 5 * 60_000;
+const TICK_MS = 15_000;
+const PULL_MS = 5 * 60_000;
 
-// Auto-sync (pull + merge + push) on first render, then every 5 min, but only while the app is
-// focused (so a backgrounded tab never hits the BE). Regaining focus catches up if a tick was missed.
+// Every 15s, sync only if this device has unsent changes, so an idle app does not load the BE.
+// Changes from other devices are pulled on first render, on regaining focus and every 5 min.
+// Nothing runs while the app is not focused.
 export function useCloudSync() {
   useEffect(() => {
     let last = 0;
-    const run = () => {
-      if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+    let busy = false;
+    const run = (pullAfter: number) => {
+      if (busy || document.visibilityState !== 'visible' || !document.hasFocus()) return;
       if (!getAccount() || !isEnabled() || !isAuto()) return;
+      if (Date.now() - last < pullAfter && !hasLocalChanges()) return;
+      busy = true;
       last = Date.now();
-      sync().catch(() => {}); // offline-safe: retry next tick
+      sync().catch(() => {}).finally(() => { busy = false; }); // offline-safe: retry next tick
     };
-    const onFocus = () => { if (Date.now() - last >= INTERVAL_MS) run(); };
+    // focus and visibilitychange often fire together: the 15s gap makes that one call
+    const onFocus = () => run(TICK_MS);
 
-    run();
-    const id = setInterval(run, INTERVAL_MS);
+    run(0);
+    const id = setInterval(() => run(PULL_MS), TICK_MS);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {

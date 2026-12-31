@@ -117,6 +117,8 @@ export async function fetchCloud(): Promise<{ data: Snapshot; version: number }>
 }
 
 export const sameAsLocal = (cloud: Snapshot) => same(snapshot(), cloud);
+// compared on this device only, no API call
+export const hasLocalChanges = () => !same(snapshot(), getBase());
 
 function applyLocally(merged: Snapshot, local: Snapshot) {
   for (const k of Object.keys(local)) if (!(k in merged)) localStorage.removeItem(k);
