@@ -15,7 +15,7 @@ import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { loadHoldings, tradesOf } from '../../lib/financeStock';
 import { dateValue } from '../../lib/gymFood';
 import { store } from '../../lib/financePost';
-import { balance, balanceSeries, closeMatured, convert, transfer, updateBalance, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, PERIODS, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Saving } from '../../lib/financeBank';
+import { balance, balanceSeries, closeMatured, convert, transfer, updateBalance, formatMoney, interestOf, interestForDays, loadAccounts, maturityOf, MAX_PARTS, openSavings, parseAmount, parseInterest, parseRate, returnedOf, splitAmount, searchBanks, total, type BankAccount, type Saving } from '../../lib/financeBank';
 import { liveRates } from '../../lib/financeOverall';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
@@ -203,9 +203,10 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
       <div className="space-y-3">
         <AccountHero account={account} value={left} region={region} />
         <BigAmount autoFocus={!from && !edit} region={region} text={text} onChange={setText} />
-        <Chips title={t('bank.period')} cols="grid-cols-3" value={months} onChange={setMonths} options={PERIODS.map(m => [m, t('bank.months', { n: m })])} />
-        {/* any other term: whole months, typed */}
-        <input inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} aria-label={t('bank.period')} placeholder={t('bank.typeMonths')} className={`${smallInputCls} tabular-nums`} />
+        <label className="block">
+          <span className={label}>{t('bank.period')}</span>
+          <input inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} placeholder={t('bank.typeMonths')} className={`${smallInputCls} tabular-nums`} />
+        </label>
         <div className={edit ? '' : 'grid grid-cols-2 gap-2 items-start'}>
           <label className="block">
             <span className={label}>{t('bank.rate')}</span>

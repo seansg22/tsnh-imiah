@@ -7,7 +7,6 @@ export interface Deposit { id: string; date: string; amount: number; note?: stri
 export interface Saving extends Deposit { rate: number; months: number; noDeduct?: boolean; closed?: { date: string; interest: number; amount?: number; noCredit?: boolean } } // amount: only when less than the saved money came back. noCredit: the money did not go back into the account
 export interface BankAccount { id: string; bankId: string; name: string; number?: string; deposits: Deposit[]; savings: Saving[]; incomes?: unknown[]; interest?: unknown } // incomes, interest: old auto add rules, no longer used
 
-export const PERIODS = [1, 3, 6, 9, 12, 13, 18, 24, 36]; // months
 export const MAX_PARTS = 50;
 
 // yearly rate in percent; Vietnamese type "5,5"
