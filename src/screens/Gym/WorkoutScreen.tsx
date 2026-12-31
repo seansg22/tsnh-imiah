@@ -114,12 +114,12 @@ function NumberInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTML
 }
 
 // one modal for a new record (date input, today by default) and an edit (the date cannot change)
-function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose }: { birthday: string; entry: Workout; rolled?: boolean; isNew: boolean; history: Workout[]; onSave: (e: Workout) => void; onClose: () => void }) {
+function WorkoutForm({ entry, isNew, history, birthday, onSave, onClose }: { birthday: string; entry: Workout; isNew: boolean; history: Workout[]; onSave: (e: Workout) => void; onClose: () => void }) {
   const { t, lang } = useLang();
   const [draft, setDraft] = useSaved(`${FIELD}draft`, entry);
   const [date, setDate] = useSaved(`${FIELD}date`, dateValue(entry.at));
   const [error, setError] = useState<'gym.empty' | 'gym.needBody' | 'gym.needBirthday' | null>(null);
-  const [hasRolled, setRolled] = useSaved(`${FIELD}rolled`, rolled); // the button then says "Pick again"
+  const [hasRolled, setRolled] = useSaved(`${FIELD}rolled`, false); // the button then says "Pick again"
   const [rolling, setRolling] = useState(false); // until the last reel lands
   const [spin, setSpin] = useState<{ id: number; strips: Partial<Record<Field, number[]>> }>({ id: 0, strips: {} });
   const done = useCallback(() => setRolling(false), []);
@@ -332,7 +332,7 @@ function WorkoutForm({ entry, rolled, isNew, history, birthday, onSave, onClose 
 
 export function WorkoutScreen() {
   const { t, lang } = useLang();
-  const [form, setForm] = useSavedForm<{ entry: Workout; rolled?: boolean; isNew: boolean }>('workout.form');
+  const [form, setForm] = useSavedForm<{ entry: Workout; isNew: boolean }>('workout.form');
   const [deleteAt, setDeleteAt] = useState<string | null>(null); // the entry waiting for "are you sure"
   const [history, setHistory] = useState<Workout[]>(loadHistory);
 
@@ -348,11 +348,10 @@ export function WorkoutScreen() {
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private mode: history just won't persist */ }
   }, [history]);
 
-  // a new record starts with the body numbers and walk of the latest one, and a system pick of the reps
+  // a new record opens with today and the latest body numbers; reps only come from the roll button
   function add() {
-    const at = new Date().toISOString();
-    const reps = rollWorkout(history, dateValue(at));
-    setForm({ isNew: true, rolled: true, entry: { ...EMPTY, ...history[0], ...reps, minutes: 0, walkMinutes: 0, at } });
+    const { weight, height, age } = history[0] ?? EMPTY;
+    setForm({ isNew: true, entry: { ...EMPTY, weight, height, age, at: new Date().toISOString() } });
   }
 
   return (
@@ -431,7 +430,6 @@ export function WorkoutScreen() {
       {form && (
         <WorkoutForm
           entry={form.entry}
-          rolled={form.rolled}
           isNew={form.isNew}
           history={history}
           birthday={birthday}
