@@ -45,8 +45,10 @@ describe('finance bank', () => {
     const s = { id: 's', date: '2026-01-31', amount: 10, rate: 12, months: 1 };
     expect(maturityOf(s)).toBe('2026-02-28');
     expect(maturityOf({ ...s, date: '2026-12-29', months: 18 })).toBe('2028-06-29');
-    expect(interestOf(s, 'sg')).toBe(0.1);
-    expect(interestOf({ ...s, amount: 50_000_000, rate: 5.5, months: 6 }, 'vn')).toBe(1_375_000);
+    expect(interestOf(s, 'sg')).toBe(0.09); // 28 days
+    expect(interestOf({ ...s, amount: 50_000_000, rate: 5.5, months: 6 }, 'vn')).toBe(1_363_699); // 181 days
+    // the bank's own figure: 245 days
+    expect(interestOf({ ...s, date: '2026-05-28', amount: 30_000_000, rate: 7, months: 8 }, 'vn')).toBe(1_409_589);
   });
 
   it('gives the money and the interest back when a saving is closed early', () => {
@@ -81,8 +83,8 @@ describe('finance bank', () => {
     const s = { id: 's', date: '2026-01-01', amount: 10_000, rate: 5, months: 6 };
     const a = { id: 'a', bankId: 'sg-dbs', name: 'x', deposits: [{ id: 'd', date: '2026-01-01', amount: 10_000 }], savings: [s] };
     const paid = closeMatured(a, 's', 'sg');
-    expect(paid.savings[0].closed).toEqual({ date: '2026-07-01', interest: 250 });
-    expect(balance(paid)).toBe(10_250);
+    expect(paid.savings[0].closed).toEqual({ date: '2026-07-01', interest: 247.95 });
+    expect(balance(paid)).toBe(10_247.95);
     expect(closeMatured(paid, 's', 'sg')).toEqual(paid);
   });
 

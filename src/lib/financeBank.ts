@@ -88,13 +88,10 @@ export const closeMatured = (a: BankAccount, id: string, region: Region): BankAc
   savings: a.savings.map(s => (s.id === id && !s.closed ? { ...s, closed: { date: maturityOf(s), interest: interestOf(s, region) } } : s)),
 });
 
-// estimate: simple interest by month. Banks count days, so the real number differs a little.
-export function interestOf(s: Saving, region: Region) {
-  const scale = region === 'vn' ? 1 : 100; // VND has no cents
-  return Math.round((s.amount * scale * s.rate * s.months) / 1200) / scale;
-}
+// simple interest for the days of the term over 365, as banks count it
+export const interestOf = (s: Saving, region: Region) => interestForDays(s.amount, s.rate, s.date, maturityOf(s), region);
 
-// interest for the days really held, at a yearly rate (an early close)
+// interest for the days really held, at a yearly rate (VND has no cents)
 export function interestForDays(amount: number, rate: number, from: string, to: string, region: Region) {
   const scale = region === 'vn' ? 1 : 100;
   return Math.round((amount * scale * rate * Math.max(0, differenceInCalendarDays(parseISO(to), parseISO(from)))) / 36500) / scale;

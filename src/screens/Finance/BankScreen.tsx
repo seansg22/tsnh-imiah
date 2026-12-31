@@ -179,7 +179,7 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
   const short = deduct && !!amount && amount > left && !(edit && !edit.noDeduct && amount <= edit.amount);
   const parts = amount ? splitAmount(amount, Number(partsText), region) : null;
   // what all the parts bring back when they end
-  const payout = parts && rate && months
+  const payout = parts && rate && months && date
     ? total(parts.flatMap(part => [part, interestOf({ id: '', date, amount: part, rate, months }, region)]).map(n => ({ id: '', date, amount: n })))
     : null;
   const error = short ? 'bank.notEnough'
