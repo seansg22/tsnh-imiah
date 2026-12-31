@@ -25,7 +25,7 @@ import { exchange, priceKey, stocksInVnd } from '../../lib/financeOverall';
 import { parseAmount, plain } from '../../lib/financeBank';
 import { getPrices, historyOf, loadLots, searchStocks, sellLot, STOCK_KEY, stockMoney, type Lot, type Market, type Price, type Sold, type StockRow } from '../../lib/financeStock';
 
-const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'VN HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
+const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 const today = () => dateValue(new Date().toISOString());
