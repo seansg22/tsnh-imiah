@@ -203,32 +203,32 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
       <div className="space-y-3">
         <AccountHero account={account} value={left} region={region} />
         <BigAmount autoFocus={!from && !edit} region={region} text={text} onChange={setText} />
-        <label className="block">
-          <span className={label}>{t('bank.period')}</span>
-          <input inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} placeholder={t('bank.typeMonths')} className={`${smallInputCls} tabular-nums`} />
-        </label>
-        <div className={edit ? '' : 'grid grid-cols-2 gap-2 items-start'}>
+        <div className="grid grid-cols-2 gap-2 items-start">
           <label className="block">
             <span className={label}>{t('bank.rate')}</span>
             <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
           </label>
-          {!edit && (
-            <label className="block">
-              <span className={label}>{t('bank.parts')}</span>
-              <input type="number" inputMode="numeric" min={1} max={MAX_PARTS} value={partsText} onChange={e => setPartsText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
-              {parts && parts.length > 1 && (
-                <span className="block mt-1 text-sm font-bold text-peachDark">
-                  {/* the parts differ by one unit at most */}
-                  {parts.length} × {parts[0] !== parts[parts.length - 1] && '~'}{formatMoney(parts[parts.length - 1], region)}
-                </span>
-              )}
-            </label>
-          )}
+          <label className="block">
+            <span className={label}>{t('bank.period')}</span>
+            <input inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} placeholder={t('bank.typeMonths')} className={`${smallInputCls} tabular-nums`} />
+          </label>
         </div>
         <div>
-          <span className={label}>{t('eat.date')}</span>
+          <span className={label}>{t('bank.depositDate')}</span>
           <DateInput compact value={date} onChange={setDate} />
         </div>
+        {!edit && (
+          <label className="block">
+            <span className={label}>{t('bank.parts')}</span>
+            <input type="number" inputMode="numeric" min={1} max={MAX_PARTS} value={partsText} onChange={e => setPartsText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
+            {parts && parts.length > 1 && (
+              <span className="block mt-1 text-sm font-bold text-peachDark">
+                {/* the parts differ by one unit at most */}
+                {parts.length} × {parts[0] !== parts[parts.length - 1] && '~'}{formatMoney(parts[parts.length - 1], region)}
+              </span>
+            )}
+          </label>
+        )}
         <label className="block">
           <span className={label}>{t('bank.note')}</span>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
