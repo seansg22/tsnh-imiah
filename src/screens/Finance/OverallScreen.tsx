@@ -17,6 +17,7 @@ import { getPrices, loadLots, loadRsus, priceOn, stockMoney, type Market } from 
 import { assetsAt, exchange, overallOf, priceKey, type Currency, type Line, type Rates } from '../../lib/financeOverall';
 import { BalanceChart } from './BalanceChart';
 import { useRates } from './useRates';
+import { useCompany } from './useCompany';
 import { Chips, Logo } from './formParts';
 
 type Shown = Currency | 'original'; // original: each amount in its own currency
@@ -53,6 +54,7 @@ const percent = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${Math
 function Breakdown({ lines, totals, currency, original }: { lines: Line[]; totals: Record<(typeof PARTS)[number]['key'], number>; currency: Currency; original?: Rates }) {
   const { t, lang } = useLang();
   const day = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const companyOf = useCompany();
   return (
     <>
       {PARTS.map(p => {
@@ -68,16 +70,24 @@ function Breakdown({ lines, totals, currency, original }: { lines: Line[]; total
             <ChevronDown size={16} aria-hidden className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
           </summary>
           <ul className="mt-2 divide-y divide-peachLight border-t border-peachLight empty:hidden">
-            {lines.filter(l => l.part === p.key).map(l => (
-              <li key={`${l.name}-${l.date}-${l.bankId}`} className={`flex gap-2 py-2.5 last:pb-0 ${p.key === 'trust' ? 'items-start' : 'items-center'}`}>
-                {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
+            {lines.filter(l => l.part === p.key)
+              // bank: biggest first. saving: due soonest first. Other parts keep their order
+              .sort((a, b) => (p.key === 'bank' ? b.amount - a.amount : p.key === 'saving' ? (a.date ?? '').localeCompare(b.date ?? '') : 0))
+              .map(l => {
+              const bank = BANKS.find(b => b.id === l.bankId);
+              // an account with no name of its own is already called by its bank
+              const sub = [(p.key === 'stock' || p.key === 'rsu') && companyOf(l.name, l.currency === 'vnd'), bank?.name !== l.name && bank?.name, l.date && day(l.date)].filter(Boolean);
+              return (
+              <li key={`${l.name}-${l.date}-${l.bankId}`} className="flex items-start gap-2 py-2.5 last:pb-0">
+                {l.bankId && <Logo bank={bank} small />}
                 <span className="min-w-0 flex-1 pr-6">
                   <span className="block break-words text-xs font-bold text-app-text">{l.name}</span>
-                  {l.date && <span className="block text-[11px] text-textMuted">{day(l.date)}</span>}
+                  {sub.map(x => <span key={String(x)} className="block text-[11px] text-textMuted">{x}</span>)}
                 </span>
                 <span className="whitespace-nowrap text-sm leading-4 font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
               </li>
-            ))}
+              );
+            })}
           </ul>
           </details>
         </section>

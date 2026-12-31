@@ -16,6 +16,7 @@ import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { BalanceChart } from './BalanceChart';
+import { useCompany } from './useCompany';
 import { BigInput, Chips, label, FormHero, Result } from './formParts';
 import { StickyBar } from './StickyBar';
 import { heroCard, heroPill } from './heroStyle';
@@ -291,12 +292,16 @@ function StockCard({ lots, onOpen }: { lots: Lot[]; onOpen: () => void }) {
   const { t, lang } = useLang();
   const { symbol, prices, failed, h, now, count, money } = useStock(lots);
   const up = !h || h.profit >= 0;
+  const company = useCompany()(symbol, lots[0].market === 'hose');
   const day = (d: string) => parseISO(d).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   const buys = h ? [...h.buys].sort((a, b) => b.date.localeCompare(a.date)) : [];
   return (
     <button type="button" onClick={onOpen} className={`block w-full bg-surface border border-peachLight rounded-2xl px-4 py-3 text-left ${cardShadow}`}>
-      <span className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-extrabold text-app-text">{symbol}</span>
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-extrabold text-app-text">{symbol}</span>
+          {company && <span className="block truncate text-[11px] text-textMuted">{company}</span>}
+        </span>
         <ChevronRight size={18} aria-hidden className="shrink-0 -mr-1.5 text-textMuted" />
       </span>
       {failed && !prices && <p role="alert" className="mt-1 text-xs font-bold text-textMuted">{t('stock.noPrices')}</p>}
