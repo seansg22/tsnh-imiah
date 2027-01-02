@@ -28,10 +28,10 @@ const primaryBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs 
 const pickName = (b: Bank) => (BANKS.some(o => o.id !== b.id && o.name === b.name) ? `${b.name} ${b.region.toUpperCase()}` : b.name);
 
 // the same logo row as Transfer, with a search box as there are many banks
-function BankSelect({ value, onChange }: { value?: Bank; onChange: (b: Bank) => void }) {
+function BankSelect({ value, region, onChange }: { value?: Bank; region?: Region; onChange: (b: Bank) => void }) {
   const { t } = useLang();
   const [q, setQ] = useState('');
-  const found = searchBanks(q);
+  const found = searchBanks(q).filter(b => !region || b.region === region);
 
   return (
     <AccountRow title={t('bank.bank')} accounts={found.map(b => ({ id: b.id, bank: b, name: pickName(b) }))} value={value?.id} onPick={id => onChange(bankOf(id)!)}>
@@ -41,7 +41,7 @@ function BankSelect({ value, onChange }: { value?: Bank; onChange: (b: Bank) => 
   );
 }
 
-// a new account, or an edit of one (the bank cannot change: it decides the currency of the deposits)
+// a new account, or an edit of one (an edit can only pick a bank of the same country: it decides the currency of the deposits)
 function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSave: (a: BankAccount) => void; onClose: () => void }) {
   const { t } = useLang();
   const [pickedId, setPickedId] = useSaved(`${FIELD}bank`, account?.bankId);
@@ -49,7 +49,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
   const [name, setName] = useSaved(`${FIELD}name`, account?.name ?? '');
   const [number, setNumber] = useSaved(`${FIELD}number`, account?.number ?? '');
   const [tried, setTried] = useState(false);
-  const bankId = account?.bankId ?? bank?.id;
+  const bankId = bank?.id ?? account?.bankId;
   const error = !tried ? null : !bankId ? 'bank.needBank' : !name.trim() ? 'bank.needName' : null;
 
   function save() {
@@ -62,12 +62,7 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
     <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         <BankCard bank={bankId ? bankOf(bankId) : undefined} name={name} number={number} style={bankId ? glowOf(bankId) : undefined} />
-        {account ? (
-          // the bank of a saved account cannot change
-          <AccountRow title={t('bank.bank')} accounts={bank ? [{ id: bank.id, bank, name: pickName(bank) }] : []} value={bank?.id} onPick={() => {}} />
-        ) : (
-          <BankSelect value={bank} onChange={b => setPickedId(b.id)} />
-        )}
+        <BankSelect value={bank} region={account && bankOf(account.bankId)?.region} onChange={b => setPickedId(b.id)} />
         <Field title={t('bank.name')} value={name} onChange={e => setName(e.target.value)} placeholder={t('bank.namePh')} />
         <Field title={t('bank.number')} value={number} onChange={e => setNumber(e.target.value)} placeholder={t('bank.optional')} />
         <FormError>{error && t(error)}</FormError>
@@ -627,7 +622,7 @@ export function BankScreen() {
         <AccountForm
           account={target ?? undefined}
           onClose={() => setForm(null)}
-          onSave={a => update(list => (form.id ? list.map(x => (x.id === a.id ? { ...x, name: a.name, number: a.number } : x)) : [...list, a]))}
+          onSave={a => update(list => (form.id ? list.map(x => (x.id === a.id ? { ...x, bankId: a.bankId, name: a.name, number: a.number } : x)) : [...list, a]))}
         />
       )}
       {target && closing && (
