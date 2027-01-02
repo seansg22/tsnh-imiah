@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChartLine, ChevronDown, Plus } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
-import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
-import { DateInput } from '../../components/shared/DateInput';
+import { cardShadow } from '../../components/shared/cardStyle';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { SortableList } from '../../components/shared/SortableList';
@@ -16,7 +15,7 @@ import { fundsOf, inOrder, loadTrustOrder, loadTrusts, parseUnits, TRUST_KEY, TR
 import type { Region } from '../../data/banks';
 import { AccountSelect } from './AccountSelect';
 import { useAccount } from './useAccount';
-import { BigInput, Chips, FormHero, label, Result } from './formParts';
+import { BigInput, Chips, FormHero, Result, DateField, Field, FormError, saveBtn } from './formParts';
 import { heroCard, heroPill } from './heroStyle';
 
 type Fund = ReturnType<typeof fundsOf>[number];
@@ -32,16 +31,6 @@ const signed = (n: number, text: string) => `${n < 0 ? '-' : '+'}${text}`;
 const tone = (n: number) => (n < 0 ? 'text-red-500' : 'text-peachDark');
 const plainNumber = (n: number) => String(Math.round(n * 100) / 100);
 
-function Field({ title, value, onChange, decimal = true, text }: { title: string; value: string; onChange: (v: string) => void; decimal?: boolean; text?: boolean }) {
-  return (
-    <label className="block">
-      <span className={label}>{title}</span>
-      <input inputMode={text ? 'text' : decimal ? 'decimal' : 'numeric'} value={value} onChange={e => onChange(e.target.value)} className={`${smallInputCls} tabular-nums`} />
-    </label>
-  );
-}
-
-const errorLine = (text: string | false | undefined) => text && <p role="alert" className="text-center text-sm font-bold text-red-500">{text}</p>;
 
 function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -49,10 +38,12 @@ function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose
   const [amountText, setAmount] = useSaved(`${FIELD}amount`, '');
   const [unitText, setUnits] = useSaved(`${FIELD}units`, '');
   const [date, setDate] = useSaved(`${FIELD}date`, today);
-  const [deduct, setDeduct] = useSaved<'yes' | 'no'>(`${FIELD}deduct`, 'yes');
+  // Other: no account, so the currency is picked by hand
+  const [otherRegion, setOtherRegion] = useSaved<Region>(`${FIELD}region`, 'vn');
   const [tried, setTried] = useState(false);
   const bank = useAccount('any');
-  const amount = parseAmount(amountText, bank.region);
+  const region = bank.outside ? otherRegion : bank.region;
+  const amount = parseAmount(amountText, region);
   const units = parseUnits(unitText);
   const symbol = name.trim();
   const error = !tried ? undefined
@@ -60,29 +51,26 @@ function AddForm({ onSave, onClose }: { onSave: (e: TrustEntry) => void; onClose
     : !amount ? 'bank.needAmount'
     : !units ? 'trust.needUnits'
     : date > today() ? 'stock.badDate'
-    : !bank.account ? 'stock.needAccount'
+    : !bank.account && !bank.outside ? 'stock.needAccount'
     : undefined;
 
   function save() {
     setTried(true);
-    if (!symbol || !amount || !units || date > today() || !bank.account) return;
-    onSave({ id: crypto.randomUUID(), kind: 'buy', symbol, region: bank.region, date, units, amount, ...(deduct === 'yes' && { accountId: bank.account.id }) });
+    if (!symbol || !amount || !units || date > today() || (!bank.account && !bank.outside)) return;
+    onSave({ id: crypto.randomUUID(), kind: 'buy', symbol, region, date, units, amount, ...(bank.account && { accountId: bank.account.id }) });
   }
 
   return (
-    <FullPageForm title={t('trust.add')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('trust.add')}</button>}>
+    <FullPageForm title={t('trust.add')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('trust.add')}</button>}>
       <div className="space-y-3">
-        <Field title={t('trust.name')} value={name} onChange={setName} text />
-        <BigInput title={`${t('bank.amount')} (${bank.region === 'vn' ? 'VND' : 'SGD'})`} inputMode={bank.region === 'vn' ? 'numeric' : 'decimal'} value={amountText} onChange={e => setAmount(e.target.value)} />
-        <Field title={t('trust.units')} value={unitText} onChange={setUnits} />
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} max={today()} />
-        </div>
-        <Chips title={t('trust.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />
-        <AccountSelect {...bank} />
-        {amount && units && <Result title={t('trust.perUnit')} value={navMoney(amount / units, bank.region)} />}
-        {errorLine(error && t(error))}
+        <Field title={t('trust.name')} value={name} onChange={e => setName(e.target.value)} />
+        <AccountSelect {...bank} allowOther move={amount && -amount} />
+        {bank.outside && <Chips title={t('rsu.currency')} cols="grid-cols-2" value={otherRegion} onChange={setOtherRegion} options={[['vn', 'VND'], ['sg', 'SGD']]} />}
+        <BigInput title={`${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={amountText} onChange={e => setAmount(e.target.value)} />
+        <Field title={t('trust.units')} inputMode="decimal" value={unitText} onChange={e => setUnits(e.target.value)} />
+        {amount && units && <Result title={t('trust.perUnit')} value={navMoney(amount / units, region)} />}
+        <DateField title={t('eat.date')} value={date} onChange={setDate} max={today()} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -114,17 +102,14 @@ function RateForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: TrustEntr
   }
 
   return (
-    <FullPageForm title={t('trust.updateRate')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('trust.updateRate')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         {/* today's value until a rate is typed, then what that rate gives */}
         <FormHero title={fund.symbol} name={t('trust.value')} value={money(nav ? held.units * nav : fund.value, fund.region)} sub={nav ? signed(profit, money(Math.abs(profit), fund.region)) : undefined} />
         <Chips title={t('trust.profit')} hideTitle cols="grid-cols-2" value={sign} onChange={setSign} options={[[1, t('trust.gain')], [-1, t('trust.loss')]]} />
         <BigInput title={`${t('trust.rate')} (%)`} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} />
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} min={fund.since} max={today()} />
-        </div>
-        {errorLine(error && t(error))}
+        <DateField title={t('eat.date')} value={date} onChange={setDate} min={fund.since} max={today()} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -135,14 +120,13 @@ function WithdrawForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: Trust
   const [unitText, setUnits] = useSaved(`${FIELD}units`, String(Math.round(fund.units * 10_000) / 10_000));
   const [typed, setTyped] = useSaved<string | null>(`${FIELD}amount`, null); // null: units x latest price
   const [date, setDate] = useSaved(`${FIELD}date`, today);
-  const [toBank, setToBank] = useSaved<'yes' | 'no'>(`${FIELD}deduct`, 'yes');
   const [tried, setTried] = useState(false);
   const bank = useAccount(fund.region === 'vn' ? 'hose' : 'nyse'); // only accounts in the fund's currency
   const units = parseUnits(unitText);
   const amountText = typed ?? (units ? plainNumber(fund.region === 'vn' ? Math.round(units * fund.nav) : units * fund.nav) : '');
   const amount = parseAmount(amountText, fund.region);
   const entry: TrustEntry | undefined = units && amount
-    ? { id: 'new', kind: 'sell', symbol: fund.symbol, region: fund.region, date, units, amount, ...(toBank === 'yes' && bank.account && { accountId: bank.account.id }) }
+    ? { id: 'new', kind: 'sell', symbol: fund.symbol, region: fund.region, date, units, amount, ...(bank.account && { accountId: bank.account.id }) }
     : undefined;
   const tooMany = !!entry && fundsOf([...fund.entries, entry])[0].short;
   const error = tooMany ? 'trust.tooMany'
@@ -150,28 +134,24 @@ function WithdrawForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: Trust
     : !units ? 'trust.needUnits'
     : !amount ? 'bank.needAmount'
     : date > today() ? 'stock.badDate'
-    : toBank === 'yes' && !bank.account ? 'stock.needAccount'
+    : !bank.account && !bank.outside ? 'stock.needAccount'
     : undefined;
 
   function save() {
     setTried(true);
-    if (!entry || tooMany || date > today() || (toBank === 'yes' && !bank.account)) return;
+    if (!entry || tooMany || date > today() || (!bank.account && !bank.outside)) return;
     onSave({ ...entry, id: crypto.randomUUID() });
   }
 
   return (
-    <FullPageForm title={t('trust.withdraw')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('trust.withdraw')}</button>}>
+    <FullPageForm title={t('trust.withdraw')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('trust.withdraw')}</button>}>
       <div className="space-y-3">
         <FormHero title={fund.symbol} hint={`${t('trust.units')}: ${unitCount(fund.units)}`} name={t('trust.value')} value={money(fund.value, fund.region)} />
         <BigInput title={t('trust.units')} inputMode="decimal" value={unitText} onFocus={e => e.target.select()} onChange={e => setUnits(e.target.value)} />
-        <Field title={`${t('trust.received')} (${fund.region === 'vn' ? 'VND' : 'SGD'})`} value={amountText} onChange={setTyped} decimal={fund.region !== 'vn'} />
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} min={fund.since} max={today()} />
-        </div>
-        <Chips title={t('trust.toBank')} cols="grid-cols-2" value={toBank} onChange={setToBank} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />
-        {toBank === 'yes' && <AccountSelect {...bank} />}
-        {errorLine(error && t(error))}
+        <Field title={`${t('trust.received')} (${fund.region === 'vn' ? 'VND' : 'SGD'})`} inputMode={fund.region === 'vn' ? 'numeric' : 'decimal'} value={amountText} onChange={e => setTyped(e.target.value)} />
+        <DateField title={t('eat.date')} value={date} onChange={setDate} min={fund.since} max={today()} />
+        <AccountSelect {...bank} allowOther move={amount} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );

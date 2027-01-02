@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Search, Trash2, TrendingUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Search, Trash2, TrendingUp } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
-import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { Loading } from '../../components/shared/Loading';
 import { FullPageForm } from '../../components/shared/FullPageForm';
@@ -17,7 +16,7 @@ import { dateValue } from '../../lib/gymFood';
 import { record } from '../../lib/history';
 import { BalanceChart } from './BalanceChart';
 import { useCompany } from './useCompany';
-import { BigInput, Chips, label, FormHero, Result } from './formParts';
+import { BigInput, Chips, FormHero, Result, DateField, Field, FormError, saveBtn, Picker } from './formParts';
 import { StickyBar } from './StickyBar';
 import { heroCard, heroPill } from './heroStyle';
 import { useRates } from './useRates';
@@ -62,7 +61,7 @@ export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: P
 
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => { setOpen(o => !o); setQ(''); }} className={`w-full min-h-[60px] flex items-center gap-3 rounded-2xl border border-peachLight bg-surface px-4 py-2.5 text-left active:scale-[0.98] transition ${cardShadow}`}>
+      <Picker title={t('stock.stock')} open={open} onClick={() => { setOpen(o => !o); setQ(''); }}>
         {value ? (
           <span className="flex-1 min-w-0">
             <span className="block text-lg font-extrabold text-app-text">{value.symbol}</span>
@@ -71,10 +70,9 @@ export function StockSelect({ value, onChange }: { value?: Pick; onChange: (p: P
         ) : (
           <span className="flex-1 text-sm text-textMuted">{t('stock.pick')}</span>
         )}
-        <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
+      </Picker>
       {open && (
-        <div className="mt-2 rounded-lg border border-peachLight bg-cream p-2">
+        <div className="mt-2 rounded-2xl border border-peachLight bg-cream p-2">
           <div className="relative">
             <Search size={16} strokeWidth={2.4} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
             <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={t('stock.search')} aria-label={t('stock.search')} className={`${smallInputCls} pl-9`} />
@@ -110,11 +108,9 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
 function SgdInput({ name, value, onChange, usd }: { name: string; value: string; onChange: (v: string) => void; usd?: number }) {
   const rates = useRates();
   return (
-    <label className="block">
-      <span className={label}>{name} (SGD)</span>
-      <input inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
+    <Field title={`${name} (SGD)`} inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="0">
       {!!usd && <span className="mt-1 block text-xs tabular-nums text-textMuted">≈ {exchange(usd, 'usd', 'sgd', rates).toLocaleString('en-US', { maximumFractionDigits: 2 })} SGD</span>}
-    </label>
+    </Field>
   );
 }
 
@@ -157,27 +153,18 @@ function BuyForm({ onSave, onClose }: { onSave: (lot: Lot) => void; onClose: () 
   }
 
   return (
-    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('stock.buy')}</button>}>
+    <FullPageForm title={t('stock.buy')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('stock.buy')}</button>}>
       <div className="space-y-3">
-        <div>
-          <span className={label}>{t('stock.stock')}</span>
-          <StockSelect value={pick} onChange={p => { setPick(p); setTypedPrice(null); }} />
-        </div>
+        <StockSelect value={pick} onChange={p => { setPick(p); setTypedPrice(null); }} />
         <ModeToggle mode={mode} onChange={m => { setMode(m); setText(''); }} />
         <BigInput title={mode === 'shares' ? t('stock.shares') : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => setText(e.target.value)} />
-        <label className="block">
-          <span className={label}>{t('stock.price')} ({currency})</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-        </div>
-        {pick && <AccountSelect {...bank} allowOther />}
-        {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} usd={amount || undefined} />}
+        <Field title={`${t('stock.price')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" />
         {/* the other side of the sum, so a slip of a zero is easy to see */}
         {pick && amount && price && <Result title={t(mode === 'shares' ? 'stock.total' : 'stock.shares')} value={mode === 'shares' ? stockMoney(amount, pick.market) : shareCount(amount / price)} />}
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
+        <DateField title={t('eat.date')} value={date} onChange={setDate} />
+        {pick && <AccountSelect {...bank} allowOther move={paid && -paid} />}
+        {pick && pick.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.paid')} value={sgdText} onChange={setSgdText} usd={amount || undefined} />}
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -235,24 +222,18 @@ export function SellForm({ lot, ownedAt, onSave, onClose }: { lot: Lot; ownedAt?
   }
 
   return (
-    <FullPageForm title={`${t('stock.sell')} ${ownedAt ? 'RSU' : lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('stock.sell')}</button>}>
+    <FullPageForm title={`${t('stock.sell')} ${ownedAt ? 'RSU' : lot.symbol}`} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('stock.sell')}</button>}>
       <div className="space-y-3">
         <FormHero title={lot.symbol} hint={marketName(lot.market)} name={t('stock.owned')} value={owned ? shareCount(owned) : ''} />
         {!ownedAt && <ModeToggle mode={mode} onChange={m => { setMode(m); setTyped(null); }} />}
         <BigInput title={mode === 'shares' ? t(sharesKey) : `${t('bank.amount')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} />
-        <label className="block">
-          <span className={label}>{t('stock.price')} ({currency})</span>
-          <input inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-        </label>
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-        </div>
-        {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
-        <AccountSelect {...bank} allowOther />
-        {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} usd={shares && price ? shares * price : undefined} />}
+        <Field title={`${t('stock.price')} (${currency})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={priceText} onChange={e => setTypedPrice(e.target.value)} placeholder="0" />
         {shares && price && !tooMany && <Result title={t(mode === 'shares' ? 'stock.total' : sharesKey)} value={mode === 'shares' ? stockMoney(shares * price, lot.market) : shareCount(shares)} />}
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
+        <DateField title={t('eat.date')} value={date} onChange={setDate} />
+        {ownedAt && <Chips title={t('rsu.deduct')} cols="grid-cols-2" value={deduct} onChange={setDeduct} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />}
+        <AccountSelect {...bank} allowOther move={received} />
+        {lot.market !== 'hose' && !bank.outside && <SgdInput name={t('stock.received')} value={sgdText} onChange={setSgdText} usd={shares && price ? shares * price : undefined} />}
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );

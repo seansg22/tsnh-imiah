@@ -1,17 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { ArrowDown, ArrowLeftRight, Check, ChevronDown, ChevronRight, Landmark, Pencil, PiggyBank, Plus, RefreshCw, Search, Send, Trash2 } from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, ChevronDown, ChevronRight, Landmark, Pencil, PiggyBank, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { ConfirmDialog } from '../../components/shared/ConfirmDialog';
 import { cardShadow, smallInputCls } from '../../components/shared/cardStyle';
-import { DateInput } from '../../components/shared/DateInput';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { SortableList } from '../../components/shared/SortableList';
 import { moved } from '../../lib/sortDrag';
 import { BANKS, glowOf, type Bank, type Region } from '../../data/banks';
 import { BalanceChart } from './BalanceChart';
-import { BigInput, Chips, label, Logo, FormHero, Result } from './formParts';
+import { BigInput, Quick, Chips, Logo, FormHero, Result, DateField, Field, FormError, saveBtn, BankCard, AccountRow } from './formParts';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
 import { loadHoldings, tradesOf } from '../../lib/financeStock';
@@ -22,53 +21,23 @@ import { liveRates } from '../../lib/financeOverall';
 
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
-const REGIONS: Region[] = ['vn', 'sg']; // list order in the bank dropdown
 const bankOf = (id: string) => BANKS.find(b => b.id === id);
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 
-// a dropdown with a search box, banks grouped by region
+// a bank that is in both countries says which one it is
+const pickName = (b: Bank) => (BANKS.some(o => o.id !== b.id && o.name === b.name) ? `${b.name} ${b.region.toUpperCase()}` : b.name);
+
+// the same logo row as Transfer, with a search box as there are many banks
 function BankSelect({ value, onChange }: { value?: Bank; onChange: (b: Bank) => void }) {
   const { t } = useLang();
-  const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const found = searchBanks(q);
 
   return (
-    <div>
-      <button type="button" aria-expanded={open} onClick={() => { setOpen(o => !o); setQ(''); }} className="w-full h-9 flex items-center gap-2 rounded-lg border border-peachLight bg-cream px-3 text-left">
-        {value && <Logo bank={value} small />}
-        <span className={`flex-1 text-sm ${value ? 'font-semibold text-app-text' : 'text-textMuted'}`}>{value?.name ?? t('bank.pick')}</span>
-        <ChevronDown size={16} className={`text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-2 rounded-lg border border-peachLight bg-cream p-2">
-          <div className="relative">
-            <Search size={16} strokeWidth={2.4} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
-            <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={t('bank.search')} aria-label={t('bank.search')} className={`${smallInputCls} pl-9`} />
-          </div>
-          <div className="mt-2 max-h-[45vh] overflow-y-auto">
-            {REGIONS.map(r => {
-              const banks = found.filter(b => b.region === r);
-              return banks.length > 0 && (
-                <div key={r}>
-                  <p className="sticky top-0 bg-cream px-1 py-1.5 text-xs font-extrabold uppercase text-peachDark">{t(`bank.${r}`)}</p>
-                  {banks.map(b => (
-                    <button key={b.id} type="button" onClick={() => { onChange(b); setOpen(false); }} className={`w-full flex items-center gap-3 rounded-xl px-2 py-1.5 text-left ${b.id === value?.id ? 'bg-peachLight' : ''}`}>
-                      <Logo bank={b} />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-bold text-app-text">{b.name}</span>
-                        {b.full && <span className="block truncate text-xs text-textMuted">{b.full}</span>}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
-            {found.length === 0 && <EmptyState compact Icon={Search} title={t('bank.noMatch')} />}
-          </div>
-        </div>
-      )}
-    </div>
+    <AccountRow title={t('bank.bank')} accounts={found.map(b => ({ id: b.id, bank: b, name: pickName(b) }))} value={value?.id} onPick={id => onChange(bankOf(id)!)}>
+      {found.length === 0 && <EmptyState compact Icon={Search} title={t('bank.noMatch')} />}
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('bank.search')} aria-label={t('bank.search')} className={`${smallInputCls} mt-2 mb-1`} />
+    </AccountRow>
   );
 }
 
@@ -90,25 +59,18 @@ function AccountForm({ account, onSave, onClose }: { account?: BankAccount; onSa
   }
 
   return (
-    <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
+    <FullPageForm title={t(account ? 'bank.editTitle' : 'bank.add')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
-        <div>
-          <span className={label}>{t('bank.bank')}</span>
-          {account ? (
-            <div className="flex h-9 items-center gap-2 text-sm font-semibold text-textMuted"><Logo bank={bank} small />{bank?.name}</div>
-          ) : (
-            <BankSelect value={bank} onChange={b => setPickedId(b.id)} />
-          )}
-        </div>
-        <label className="block">
-          <span className={label}>{t('bank.name')}</span>
-          <input value={name} onChange={e => setName(e.target.value)} placeholder={t('bank.namePh')} className={smallInputCls} />
-        </label>
-        <label className="block">
-          <span className={label}>{t('bank.number')}</span>
-          <input value={number} onChange={e => setNumber(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
-        </label>
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
+        <BankCard bank={bankId ? bankOf(bankId) : undefined} name={name} number={number} style={bankId ? glowOf(bankId) : undefined} />
+        {account ? (
+          // the bank of a saved account cannot change
+          <AccountRow title={t('bank.bank')} accounts={bank ? [{ id: bank.id, bank, name: pickName(bank) }] : []} value={bank?.id} onPick={() => {}} />
+        ) : (
+          <BankSelect value={bank} onChange={b => setPickedId(b.id)} />
+        )}
+        <Field title={t('bank.name')} value={name} onChange={e => setName(e.target.value)} placeholder={t('bank.namePh')} />
+        <Field title={t('bank.number')} value={number} onChange={e => setNumber(e.target.value)} placeholder={t('bank.optional')} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -119,18 +81,21 @@ function YesNo({ title, value, onChange }: { title: string; value: boolean; onCh
   return <Chips title={title} cols="grid-cols-2" value={value ? 'yes' : 'no'} onChange={v => onChange(v === 'yes')} options={[['yes', t('bank.yes')], ['no', t('bank.no')]]} />;
 }
 
-// the account the money moves in or out of
-function AccountHero({ account, value, region }: { account: BankAccount; value: number; region: Region }) {
-  const { t } = useLang();
-  const bank = bankOf(account.bankId);
-  return <FormHero logo={<Logo bank={bank} />} title={account.name || bank?.name || ''} hint={bank?.name} name={t('bank.balance')} value={formatMoney(value, region)} />;
+// under the amount: what the account holds, and what that turns into
+function BalanceLine({ account, value, region, next }: { account: BankAccount; value: number; region: Region; next?: number | null }) {
+  return (
+    <span aria-live="polite" className="flex flex-wrap items-center justify-center gap-1.5 text-sm font-bold tabular-nums text-textMuted">
+      {account.name || bankOf(account.bankId)?.name}: {formatMoney(value, region)}
+      {next !== undefined && next !== null && next !== value && (
+        <><ArrowRight size={14} strokeWidth={3} aria-hidden /><span className={`font-extrabold ${next < 0 ? 'text-red-500' : 'text-peachDark'}`}>{formatMoney(next, region)}</span></>
+      )}
+    </span>
+  );
 }
 
-function BigAmount({ region, text, onChange, autoFocus }: { region: Region; text: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+function BigAmount({ region, text, onChange, autoFocus, preview }: { region: Region; text: string; onChange: (v: string) => void; autoFocus?: boolean; preview: ReactNode }) {
   const { t } = useLang();
-  const amount = parseAmount(text, region);
-  // the parsed number, so a slip of a zero is easy to see
-  return <BigInput autoFocus={autoFocus} title={`${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => onChange(e.target.value)} preview={amount ? formatMoney(amount, region) : undefined} />;
+  return <BigInput autoFocus={autoFocus} title={`${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={region === 'vn' ? 'numeric' : 'decimal'} value={text} onChange={e => onChange(e.target.value)} preview={preview} />;
 }
 
 // type what the bank shows today
@@ -148,12 +113,11 @@ function UpdateForm({ account, onSave, onClose }: { account: BankAccount; onSave
   }
 
   return (
-    <FullPageForm title={t('bank.update')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('bank.update')}</button>}>
+    <FullPageForm title={t('bank.update')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('bank.update')}</button>}>
       <div className="space-y-3">
-        <AccountHero account={account} value={left} region={region} />
-        <BigAmount autoFocus region={region} text={text} onChange={setText} />
+        <BigAmount autoFocus region={region} text={text} onChange={setText} preview={<BalanceLine account={account} value={left} region={region} next={typed} />} />
         <p className="text-center text-sm text-textMuted">{t('bank.updateHint')}</p>
-        {tried && typed === null && <p role="alert" className="text-center text-sm font-bold text-red-500">{t('bank.needAmount')}</p>}
+        <FormError>{tried && typed === null && t('bank.needAmount')}</FormError>
       </div>
     </FullPageForm>
   );
@@ -201,43 +165,29 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
   }
 
   return (
-    <FullPageForm title={t(edit ? 'bank.editSaving' : from ? 'bank.reinvest' : 'bank.move')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t(edit ? 'eat.save' : from ? 'bank.reinvest' : 'bank.move')}</button>}>
+    <FullPageForm title={t(edit ? 'bank.editSaving' : from ? 'bank.reinvest' : 'bank.move')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t(edit ? 'eat.save' : from ? 'bank.reinvest' : 'bank.move')}{amount ? ` ${formatMoney(amount, region)}` : ''}</button>}>
       <div className="space-y-3">
-        <AccountHero account={account} value={left} region={region} />
-        <BigAmount autoFocus={!from && !edit} region={region} text={text} onChange={setText} />
+        <BigAmount autoFocus={!from && !edit} region={region} text={text} onChange={setText} preview={<BalanceLine account={account} value={left} region={region} next={deduct && amount ? left - amount : undefined} />} />
         <div className="grid grid-cols-2 gap-2 items-start">
-          <label className="block">
-            <span className={label}>{t('bank.rate')}</span>
-            <input inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          </label>
-          <label className="block">
-            <span className={label}>{t('bank.period')}</span>
-            <input inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} placeholder={t('bank.typeMonths')} className={`${smallInputCls} tabular-nums`} />
-          </label>
+          <Field title={t('bank.rate')} inputMode="decimal" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" />
+          <Field title={t('bank.period')} inputMode="numeric" value={months || ''} onChange={e => setMonths(Number(e.target.value.replace(/\D/g, '').slice(0, 3)))} placeholder={t('bank.typeMonths')} />
         </div>
-        <div>
-          <span className={label}>{t('bank.depositDate')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-        </div>
+        <Quick options={[1, 3, 6, 12].map((n): [number, string] => [n, t('bank.months', { n })])} value={months} onPick={setMonths} />
+        <DateField title={t('bank.depositDate')} value={date} onChange={setDate} />
         {!edit && (
-          <label className="block">
-            <span className={label}>{t('bank.parts')}</span>
-            <input type="number" inputMode="numeric" min={1} max={MAX_PARTS} value={partsText} onChange={e => setPartsText(e.target.value)} className={`${smallInputCls} tabular-nums`} />
+          <Field title={t('bank.parts')} type="number" inputMode="numeric" min={1} max={MAX_PARTS} value={partsText} onChange={e => setPartsText(e.target.value)}>
             {parts && parts.length > 1 && (
               <span className="block mt-1 text-sm font-bold text-peachDark">
                 {/* the parts differ by one unit at most */}
                 {parts.length} × {parts[0] !== parts[parts.length - 1] && '~'}{formatMoney(parts[parts.length - 1], region)}
               </span>
             )}
-          </label>
+          </Field>
         )}
-        <label className="block">
-          <span className={label}>{t('bank.note')}</span>
-          <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
-        </label>
         {!from && <YesNo title={t('bank.deduct')} value={deduct} onChange={setDeduct} />}
+        <Field title={t('bank.note')} value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} />
         {payout !== null && <Result title={t('bank.payout')} value={formatMoney(payout, region)} />}
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error, { max: MAX_PARTS })}</p>}
+        <FormError>{error && t(error, { max: MAX_PARTS })}</FormError>
       </div>
     </FullPageForm>
   );
@@ -245,40 +195,10 @@ function SavingForm({ account, from, edit, onSave, onClose }: { account: BankAcc
 
 const OTHER = 'other'; // money sent outside the app: it only leaves this account
 
-// the two kinds of row in the destination list
-function Destination({ account }: { account: BankAccount }) {
-  const bank = bankOf(account.bankId);
-  return (
-    <>
-      <Logo bank={bank} />
-      <span className="flex-1 min-w-0">
-        <span className="block truncate text-sm font-extrabold text-app-text">{account.name || bank?.name}</span>
-        <span className="block truncate text-xs text-textMuted">{bank?.name}</span>
-      </span>
-    </>
-  );
-}
-
-function Outside() {
-  const { t } = useLang();
-  return (
-    <>
-      <span className="shrink-0 w-10 h-7 flex items-center justify-center text-peachDark">
-        <Send size={18} strokeWidth={2.4} />
-      </span>
-      <span className="flex-1 min-w-0">
-        <span className="block text-sm font-extrabold text-app-text">{t('bank.other')}</span>
-        <span className="block text-xs text-textMuted">{t('bank.otherHint')}</span>
-      </span>
-    </>
-  );
-}
-
 // money from this account to another one; between Vietnam and Singapore a rate is needed
 function TransferForm({ account, others, onSave, onClose }: { account: BankAccount; others: BankAccount[]; onSave: (toId: string, sent: number, received: number, date: string, note?: string) => void; onClose: () => void }) {
   const { t } = useLang();
   const [toId, setToId] = useSaved(`${FIELD}toId`, '');
-  const [open, setOpen] = useState(false);
   const [text, setText] = useSaved(`${FIELD}text`, '');
   const [rateText, setRateText] = useSaved(`${FIELD}rateText`, () => String(liveRates()?.sgd ?? '')); // today's rate, the user may type the bank's
   const [date, setDate] = useSaved(`${FIELD}date`, () => dateValue(new Date().toISOString()));
@@ -309,52 +229,23 @@ function TransferForm({ account, others, onSave, onClose }: { account: BankAccou
   }
 
   return (
-    <FullPageForm title={t('bank.transfer')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('bank.transfer')}</button>}>
+    <FullPageForm title={t('bank.transfer')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('bank.transfer')}{amount ? ` ${formatMoney(amount, region)}` : ''}</button>}>
       <div className="space-y-3">
-        <AccountHero account={account} value={left} region={region} />
-        <div className="relative z-10 -my-1 flex justify-center">
-          <span className="w-9 h-9 rounded-full bg-peachDark text-pageBottom flex items-center justify-center shadow-[0_4px_16px_rgb(var(--c-peachDark)/0.3)]">
-            <ArrowDown size={18} strokeWidth={3} />
-          </span>
-        </div>
-        <div role="group" aria-label={t('bank.transferTo')}>
-          <span className={label}>{t('bank.transferTo')}</span>
-          {/* closed: only the choice. open: every destination */}
-          <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} style={to && glowOf(to.bankId)} className={`w-full flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 min-h-[60px] border-peachLight text-left active:scale-[0.98] transition`}>
-            {to ? <Destination account={to} /> : outside ? <Outside /> : <span className="flex-1 text-sm text-textMuted">{t('bank.pickAccount')}</span>}
-            <ChevronDown size={16} className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
-          </button>
-          {open && (
-            <div className="fade-in mt-2 space-y-2">
-              {[...others, undefined].map(a => {
-                const id = a?.id ?? OTHER;
-                return (
-                  <button key={id} type="button" aria-pressed={toId === id} onClick={() => { setToId(id); setOpen(false); }} style={a && glowOf(a.bankId)} className={`w-full flex items-center gap-3 rounded-2xl border-2 bg-surface bg-origin-border px-4 py-2.5 text-left active:scale-[0.98] transition ${toId === id ? 'border-peachDark' : 'border-peachLight opacity-70'}`}>
-                    {a ? <Destination account={a} /> : <Outside />}
-                    {toId === id && <Check size={18} strokeWidth={3} className="shrink-0 text-peachDark" />}
-                  </button>
-                );
-              })}
-            </div>
+        <AccountRow title={t('bank.transferTo')} accounts={others.map(a => ({ id: a.id, bank: bankOf(a.bankId), name: a.name || bankOf(a.bankId)?.name || '' }))} value={toId} onPick={setToId} other />
+        <BigAmount autoFocus region={region} text={text} onChange={setText} preview={<>
+          <BalanceLine account={account} value={left} region={region} next={amount ? left - amount : undefined} />
+          {to && received !== null && (
+            <span className="mt-1 block">
+              {t('bank.receives')}: <span className="font-extrabold text-peachDark">+{formatMoney(received, toRegion)}</span>
+            </span>
           )}
-        </div>
-        <BigAmount region={region} text={text} onChange={setText} />
+        </>} />
         {cross && (
-          <label className="block">
-            <span className={label}>{t('bank.fx')}</span>
-            <input inputMode="numeric" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" className={`${smallInputCls} tabular-nums`} />
-          </label>
+          <Field title={t('bank.fx')} inputMode="numeric" value={rateText} onChange={e => setRateText(e.target.value)} placeholder="0" />
         )}
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-        </div>
-        <label className="block">
-          <span className={label}>{t('bank.note')}</span>
-          <input value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} className={smallInputCls} />
-        </label>
-        {to && received !== null && <Result title={t('bank.receives')} value={`+${formatMoney(received, toRegion)}`} />}
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
+        <DateField title={t('eat.date')} value={date} onChange={setDate} />
+        <Field title={t('bank.note')} value={note} onChange={e => setNote(e.target.value)} placeholder={t('bank.optional')} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -502,14 +393,17 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
     : rate === null ? null : interestForDays(saving.amount, rate, saving.date, date, region);
 
   return (
-    <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badDate && onSave({ date, interest, noCredit: credit ? undefined : true })} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('bank.closeEarly')} onClose={onClose} footer={<button onClick={() => interest !== null && !badDate && onSave({ date, interest, noCredit: credit ? undefined : true })} className={saveBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         <FormHero title={t('bank.inSaving')} hint={`${t('bank.months', { n: saving.months })} · ${t('bank.perYear', { rate: saving.rate })}`} name={t('bank.amount')} value={formatMoney(saving.amount, region)} />
+        <DateField title={t('eat.date')} value={date} onChange={setDate}>
+          {badDate && <FormError>{t('bank.badCloseDate')}</FormError>}
+        </DateField>
         <YesNo title={t('bank.credit')} value={credit} onChange={setCredit} />
         {!credit && (
-          <p role="alert" className="text-sm font-bold text-red-500">
+          <FormError>
             {t('bank.notCredited', { amount: formatMoney(saving.amount, region) })}
-          </p>
+          </FormError>
         )}
         {credit && (
           <>
@@ -518,13 +412,8 @@ function CloseForm({ saving, region, onSave, onClose }: { saving: Saving; region
             <BigInput title={byRate ? t('bank.rate') : `${t('bank.amount')} (${region === 'vn' ? 'VND' : 'SGD'})`} inputMode={byRate || region === 'sg' ? 'decimal' : 'numeric'} value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} preview={byRate && interest !== null ? `+${formatMoney(interest, region)}` : undefined} />
           </>
         )}
-        <div>
-          <span className={label}>{t('eat.date')}</span>
-          <DateInput compact value={date} onChange={setDate} />
-          {badDate && <p role="alert" className="mt-1 text-center text-sm font-bold text-red-500">{t('bank.badCloseDate')}</p>}
-        </div>
         {credit && (interest === null
-          ? <p role="alert" className="text-center text-sm font-bold text-red-500">{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</p>
+          ? <FormError>{t(byRate ? 'bank.needRate' : 'bank.needAmount')}</FormError>
           : <Result title={t('bank.payout')} value={formatMoney(total([saving, { ...saving, amount: interest }]), region)} />)}
       </div>
     </FullPageForm>
@@ -611,7 +500,7 @@ function AccountDetail({ account, onTransfer, onEdit, onUpdate, onMove, onEditSa
         </button>
       </section>
       <section className={box}>
-        <p className={label}>{t('bank.balance')}</p>
+        <p className="text-sm font-extrabold text-app-text">{t('bank.balance')}</p>
         <p className="text-2xl font-extrabold tabular-nums text-app-text">{formatMoney(balance(account, trades), region)}</p>
         <BalanceChart title={t('bank.chart')} format={n => formatMoney(n, region)} points={balanceSeries(history.map(h => ({ date: h.date, amount: h.out ? -h.amount : h.amount })), dateValue(new Date().toISOString()))} />
         <AccountActions onUpdate={onUpdate} onTransfer={onTransfer} />

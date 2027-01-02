@@ -2,7 +2,6 @@ import { Fragment, useEffect, useState } from 'react';
 import { BadgeCheck, Banknote, Gift, type LucideIcon } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { cardShadow } from '../../components/shared/cardStyle';
-import { DateInput } from '../../components/shared/DateInput';
 import { FullPageForm } from '../../components/shared/FullPageForm';
 import { APPLIED_EVENT } from '../../lib/cloudSync';
 import { FIELD, useSaved, useSavedForm } from '../../hooks/useSaved';
@@ -14,7 +13,7 @@ import { useRates } from './useRates';
 import { isPending, isVested, loadRsus, RSU_KEY, sellRsus, vestRsu, type Market, type Rsu } from '../../lib/financeStock';
 import { useDayPrice } from './dayPrice';
 import { SellForm } from './StockScreen';
-import { BigInput, Chips, FormHero, label } from './formParts';
+import { BigInput, Chips, FormHero, DateField, FormError, saveBtn } from './formParts';
 import { heroCard } from './heroStyle';
 
 const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
@@ -42,15 +41,12 @@ function GrantForm({ onSave, onClose }: { onSave: (entry: Rsu) => void; onClose:
   }
 
   return (
-    <FullPageForm title={title} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{title}</button>}>
+    <FullPageForm title={title} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{title}</button>}>
       <div className="space-y-3">
         <BigInput title={t('rsu.count')} inputMode="numeric" value={text} onChange={e => setText(e.target.value)} />
         <p className="text-center text-sm text-textMuted">{t('rsu.grantHint')}</p>
-        <div>
-          <span className={label}>{t('rsu.grantDate')}</span>
-          <DateInput compact value={date} onChange={setDate} min={`${new Date().getFullYear() - 10}-01-01`} max={today()} />
-        </div>
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error)}</p>}
+        <DateField title={t('rsu.grantDate')} value={date} onChange={setDate} min={`${new Date().getFullYear() - 10}-01-01`} max={today()} />
+        <FormError>{error && t(error)}</FormError>
       </div>
     </FullPageForm>
   );
@@ -74,11 +70,11 @@ function VestForm({ pending, onSave, onClose }: { pending: Rsu[]; onSave: (share
   }
 
   return (
-    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={`${primaryBtn} !text-sm`}>{t('eat.save')}</button>}>
+    <FullPageForm title={t('rsu.vest')} onClose={onClose} footer={<button onClick={save} className={saveBtn}>{t('eat.save')}</button>}>
       <div className="space-y-3">
         <FormHero title={COMPANY.symbol} name={t('rsu.unvested')} value={`${shareCount(left)} RSU`} />
         <BigInput title={t('rsu.count')} inputMode="numeric" value={text} onChange={e => setText(e.target.value)} />
-        {error && <p role="alert" className="text-center text-sm font-bold text-red-500">{t(error, { n: shareCount(left) })}</p>}
+        <FormError>{error && t(error, { n: shareCount(left) })}</FormError>
       </div>
     </FullPageForm>
   );

@@ -69,6 +69,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 - **Pages:** `finance`, `financeIncome` (the 2 Overall views; Income is hidden: not in the bar, and `pageOf` sends it to Assets), `bank`, `stock`, `rsu`, `unitTrust`, listed in `isFinancePage` (`src/lib/financePage.ts`). Screens are in `src/screens/Finance/`, logic in `src/lib/finance*.ts`.
 - **Bottom bar:** 4 columns: Apps (`appOptions`), Assets, Banks, an Invest dropdown (`investOptions`: Stocks, RSU, Unit Trust).
 - **Colors:** see `Sub app theme colors` above.
+- **Forms:** build from `formParts.tsx` (`Field`, `DateField`, `BigInput`, `Quick`, `Chips`, `Result`, `FormError`, `saveBtn`), never own inputs. Every title sits inside its box (the stock dropdown uses `Picker`; banks and accounts are the logo row `AccountRow` / `AccountSelect`). The amount (`BigInput`) has no box; what is worked out (`Result`, balance after) is plain text under it, never a box. No field icons or glossy fills.
 - The `Changing saved data` rules apply to every page here.
 - **Plan:** Bank also holds cards; Overall subtracts card debt.
 
@@ -106,7 +107,7 @@ The sub apps were called Mom and Dad before. Saved strings keep the old names (`
 ### Unit trust (`mom-unit-trusts`, `financeTrust.ts`)
 
 - One list of entries: `buy` (money paid, units), `sell` (withdraw: money got, units), `nav` (price per unit). Cards are computed from it (`fundsOf`), with average cost.
-- `accountId` is set only when the money moves in a bank account (read by `tradesOf`). `region` is the currency.
+- `accountId` is set only when the money moves in a bank account (read by `tradesOf`); Add and Withdraw offer Other for none. `region` is the currency (Add with Other asks VND or SGD).
 - No history list or delete on the page (not wanted). Every change is still logged.
 - Cards are reordered by drag and drop (`SortableList`). The order is saved as fund keys in `mom-trust-order` (`inOrder`), not in the history log.
 - The user types the profit or loss in % (one `nav` per day, saved as the unit price that gives it: average cost x (1 + rate)); a buy or withdraw also sets the latest price.
