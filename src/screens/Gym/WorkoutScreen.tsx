@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type InputHTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import { ArrowLeftRight, Check, Dices, Dumbbell, Footprints, Minus, Flame, Plus, Sparkles, Timer, Zap } from 'lucide-react';
 import { useLang } from '../../i18n/langContext';
 import { HistoryCard } from './HistoryCard';
@@ -24,9 +24,33 @@ const BURST = Array.from({ length: 8 }, (_, i) => {
   const a = (i / 8) * Math.PI * 2;
   return { dx: Math.round(Math.cos(a) * 48), dy: Math.round(Math.sin(a) * 30) };
 });
-const STEP = 5; // +/- buttons; type in the box for an exact number
-const WALK_STEP = 0.5; // km
-const MIN_STEP = 5;
+const STEP = 1; // +/- buttons; type in the box for an exact number
+const WALK_STEP = 0.1; // km
+const MIN_STEP = 1;
+const HOLD_MS = 400; // a press longer than this repeats
+const REPEAT_MS = 150; // the first gap; each next one is shorter
+const FASTEST_MS = 40;
+
+// holding a button clicks it again and again until the finger lifts or slides off
+function holdRepeat({ currentTarget: btn }: PointerEvent<HTMLButtonElement>) {
+  let held = false;
+  let gap = REPEAT_MS;
+  let timer = window.setTimeout(function tick() {
+    if (!btn.isConnected || btn.disabled) return;
+    held = true;
+    btn.click();
+    timer = window.setTimeout(tick, gap);
+    gap = Math.max(FASTEST_MS, gap * 0.9);
+  }, HOLD_MS);
+  const ends = ['pointerup', 'pointerleave', 'pointercancel'];
+  const stop = (e: Event) => {
+    window.clearTimeout(timer);
+    ends.forEach(n => btn.removeEventListener(n, stop));
+    // the click that follows lifting the finger would add one more step
+    if (held && e.type === 'pointerup') btn.addEventListener('click', c => c.stopPropagation(), { once: true });
+  };
+  ends.forEach(n => btn.addEventListener(n, stop));
+}
 
 function loadHistory(): Workout[] {
   try {
@@ -189,12 +213,13 @@ function WorkoutForm({ entry, isNew, history, birthday, onSave, onClose }: { bir
       className={`${box} ${className}`}
     />
   );
-  const stepBtn = 'w-8 h-8 shrink-0 rounded-full bg-peachLight text-peachDark flex items-center justify-center active:scale-90 transition';
+  const stepBtn = 'w-8 h-8 shrink-0 rounded-full bg-peachLight text-peachDark flex items-center justify-center active:scale-90 transition select-none touch-manipulation [-webkit-touch-callout:none]';
 
   // a tile: the label over -, number, +. A button step is rounded so that decimals stay clean (1.1 + 0.5 is not 1.6000000000000001)
   const stepper = (k: Field, label: string, step: number, decimal?: boolean, reel?: ReactNode) => {
     const btn = (sign: 1 | -1, Icon: typeof Plus) => (
-      <button onClick={() => setNum(k, Math.round((valueOf(k) + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}>
+      <button onClick={() => setNum(k, Math.round((valueOf(k) + sign * step) * 100) / 100)} disabled={rolling} aria-label={`${label} ${sign > 0 ? '+' : '-'}${step}`} className={stepBtn}
+        onPointerDown={holdRepeat} onContextMenu={e => e.preventDefault()}>
         <Icon size={15} strokeWidth={2.8} />
       </button>
     );
