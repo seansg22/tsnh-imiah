@@ -51,14 +51,14 @@ Every empty page, list or search result shows `EmptyState` (`src/components/shar
 `AppShell` sets `data-theme` on `<html>` (so popups portaled to `<body>` get it too). A theme only changes colors, not the component design. The palettes are the CSS variables in `src/index.css`, and `tailwind.config.js` colors read them. The main app keeps the default peach and cream palette.
 
 - **Gym (`data-theme="gym"`):** dark purple. Near-black navy background, magenta to violet gradient, violet accent. Active tab: the default soft pill.
-- **Finance (`data-theme="finance"`):** black and lime. Black background with a dark green glow at the top, lime accent. Active tab: solid lime pill with dark text.
+- **Finance (`data-theme="finance"`):** mostly black, a little white and a little lime (user choice: no white or blue backgrounds, no large light or lime fills, no glow). Black page, near-black cards (`heroCard` too), white text (`peachDark` is white). Buttons and selected chips are grey (`bg-peachLight text-app-text`), never white fills. Lime (`peach`) only on the active tab (solid pill, dark text), the chart line, the RSU ring and the profit pill. No lime or white buttons: every button is the same grey.
 
 Rules for both:
 
 - Use theme color classes (`bg-surface`, `text-app-text`, `text-textMuted`, `peachDark`, `peachLight`, ...). The `peach*` names are accent roles, not the actual color.
 - Never hardcode hex or `rgba()` in Gym pages, Finance pages or shared components (artwork such as `PoopIcon` is fine).
 - Never use `bg-white` for cards (use `bg-surface`), or the theme cannot change them.
-- On a solid lime fill (`bg-peach`, `bg-peachDark`) in Finance pages, use dark text (`text-pageBottom`), not white, which is unreadable on lime.
+- In Finance, text on a white or lime fill (`bg-peachDark`, `bg-peach`) is `text-pageBottom`.
 - For a colored shadow use `rgb(var(--c-peachDark)/0.3)`.
 - When a theme's colors change, update its line above too.
 

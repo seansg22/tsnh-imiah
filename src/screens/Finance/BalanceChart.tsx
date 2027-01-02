@@ -44,7 +44,7 @@ export function BalanceChart({ title, points: every, format, marks = [], stock }
     const i = values.lastIndexOf(value);
     return (
       <>
-        <circle cx={xs[i]} cy={ys[i]} r="3.5" className="fill-peachDark stroke-surface" strokeWidth="1.5" />
+        <circle cx={xs[i]} cy={ys[i]} r="3.5" className="fill-peach stroke-surface" strokeWidth="1.5" />
         <text x={xs[i]} y={ys[i] + dy} textAnchor={xs[i] < 107 ? 'start' : xs[i] > 213 ? 'end' : 'middle'} className="fill-app-text text-[11px] font-extrabold tabular-nums">{name && `${name} `}{format(value)}</text>
       </>
     );
@@ -62,7 +62,7 @@ export function BalanceChart({ title, points: every, format, marks = [], stock }
         <span className="text-textMuted">{title}</span>
         {!stock && <span className={`font-extrabold tabular-nums ${change < 0 ? 'text-red-500' : 'text-peachDark'}`}>{change < 0 ? '-' : '+'}{format(Math.abs(change))}</span>}
       </figcaption>
-      <svg viewBox="0 0 320 110" role="img" aria-label={title} className={`mt-1 w-full text-peachDark ${stock ? 'cursor-grab touch-pan-y select-none' : ''}`}
+      <svg viewBox="0 0 320 110" role="img" aria-label={title} className={`mt-1 w-full text-peach ${stock ? 'cursor-grab touch-pan-y select-none' : ''}`}
         {...(stock && {
           onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
             drag.current = { x: e.clientX, back: Math.min(back, oldest) };

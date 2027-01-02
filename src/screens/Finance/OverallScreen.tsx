@@ -65,8 +65,8 @@ function Breakdown({ lines, totals, currency, original }: { lines: Line[]; total
           <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.fill}`} />
-            <span className="flex-1 text-sm font-bold text-textMuted">{t(`overall.${p.key}`)}</span>
-            <span className="text-sm font-extrabold tabular-nums text-app-text">{sum}</span>
+            <span className="flex-1 text-sm font-semibold text-textMuted">{t(`overall.${p.key}`)}</span>
+            <span className="text-sm font-bold tabular-nums text-app-text">{sum}</span>
             <ChevronDown size={16} aria-hidden className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
           </summary>
           <ul className="mt-2 divide-y divide-peachLight border-t border-peachLight empty:hidden">
@@ -81,10 +81,10 @@ function Breakdown({ lines, totals, currency, original }: { lines: Line[]; total
               <li key={`${l.name}-${l.date}-${l.bankId}`} className="flex items-start gap-2 py-2.5 last:pb-0">
                 {l.bankId && <Logo bank={bank} small />}
                 <span className="min-w-0 flex-1 pr-6">
-                  <span className="block break-words text-xs font-bold text-app-text">{l.name}</span>
+                  <span className="block break-words text-xs font-medium text-app-text">{l.name}</span>
                   {sub.map(x => <span key={String(x)} className="block text-[11px] text-textMuted">{x}</span>)}
                 </span>
-                <span className="whitespace-nowrap text-sm leading-4 font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
+                <span className="whitespace-nowrap text-sm leading-4 font-medium tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
               </li>
               );
             })}
@@ -158,8 +158,8 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
             <details className="group">
             <summary className="flex items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <Icon size={16} className="shrink-0 text-peachDark" />
-              <span className="min-w-0 flex-1 text-sm font-bold text-textMuted">{t(`overall.${part}`)}</span>
-              <span className={`text-sm font-extrabold tabular-nums ${sum < 0 ? 'text-red-500' : 'text-app-text'}`}>{total}</span>
+              <span className="min-w-0 flex-1 text-sm font-semibold text-textMuted">{t(`overall.${part}`)}</span>
+              <span className={`text-sm font-bold tabular-nums ${sum < 0 ? 'text-red-500' : 'text-app-text'}`}>{total}</span>
               <ChevronDown size={16} aria-hidden className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
             </summary>
             <ul className="mt-2 border-t border-peachLight pt-1">
@@ -168,7 +168,7 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
                     {l.bankId && <Logo bank={BANKS.find(b => b.id === l.bankId)} small />}
                     <span className="min-w-0 flex-1 pr-6">
                       <span className="flex items-center gap-1.5">
-                        <span className="min-w-0 break-words text-xs font-bold text-app-text">{l.name}</span>
+                        <span className="min-w-0 break-words text-xs font-medium text-app-text">{l.name}</span>
                         {/* sold: a solid tag, still held: an outlined one */}
                         {l.sold !== undefined && (
                           <span className={`shrink-0 rounded-full border px-1.5 text-[10px] font-extrabold ${l.sold ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-textMuted/50 text-textMuted'}`}>
@@ -178,7 +178,7 @@ function Income({ perMonth, lines, currency, original, unsold, onUnsold }: { per
                       </span>
                       {l.date && <span className="block text-[11px] text-textMuted">{t('overall.ends', { date: day(l.date) })}</span>}
                     </span>
-                    <span className="whitespace-nowrap text-sm font-extrabold tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
+                    <span className="whitespace-nowrap text-sm font-medium tabular-nums text-app-text">{original ? originals([l], original) : money(l.amount, currency)}</span>
                   </li>
               ))}
             </ul>

@@ -26,7 +26,7 @@ import { getPrices, historyOf, loadLots, searchStocks, sellLot, STOCK_KEY, stock
 
 const MARKETS: { key: Market; name: string }[] = [{ key: 'hose', name: 'HOSE' }, { key: 'nasdaq', name: 'Nasdaq' }, { key: 'nyse', name: 'NYSE' }];
 const marketName = (key: Market) => MARKETS.find(m => m.key === key)?.name;
-const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
+const primaryBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 const today = () => dateValue(new Date().toISOString());
 
 type Stocks = Record<Market, StockRow[]>;
@@ -376,11 +376,11 @@ function StockDetail({ lots, onClose, onSell, onDelete }: { lots: Lot[]; onClose
                   <Stat name={t('trust.profit')} value={signedMoney(profit, money(Math.abs(profit)))} className={profit < 0 ? 'text-red-500' : 'text-peachDark'} />
                 </dl>
                 <div className="mt-3 flex justify-end gap-2">
-                  <button onClick={() => onDelete(row.ids)} className="flex h-8 items-center gap-1.5 rounded-full border border-peachLight px-3 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
+                  <button onClick={() => onDelete(row.ids)} className="flex h-7 items-center gap-1.5 rounded-full border border-peachLight px-3 text-[11px] font-extrabold text-textMuted active:scale-95 transition-transform">
                     <Trash2 size={13} />
                     {t('eat.delete')}
                   </button>
-                  <button onClick={() => onSell(row.open)} className="h-8 rounded-full bg-peachDark px-5 text-[11px] font-extrabold text-pageBottom active:scale-95 transition-transform">
+                  <button onClick={() => onSell(row.open)} className="h-7 rounded-full bg-peachLight px-5 text-[11px] font-extrabold text-app-text active:scale-95 transition-transform">
                     {t('stock.sell')}
                   </button>
                 </div>

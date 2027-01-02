@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* palette as r g b, used by tailwind.config.js. The Gym sub app swaps it for a dark gym look and the Finance sub app for a black and lime finance look (AppShell sets data-theme on <html>). */
+/* palette as r g b, used by tailwind.config.js. The Gym sub app swaps it for a dark gym look and the Finance sub app for a mostly black finance look with a little white and lime (AppShell sets data-theme on <html>). */
 :root {
   --c-cream: 255 248 242;
   --c-peach: 255 171 118;
@@ -42,19 +42,20 @@
 
 [data-theme='finance'] {
   color-scheme: dark; /* dark system bars and native controls */
-  --c-cream: 24 26 20;
-  --c-peach: 160 222 60;
-  --c-peachLight: 52 62 28;
-  --c-peachDark: 205 242 80;
-  --c-peachMid: 110 200 40;
-  --c-peachSoft: 92 112 40;
-  --c-pageTop: 30 48 12;
-  --c-pageBottom: 8 9 6;
-  --c-surface: 24 25 20;
-  --c-warm: 38 40 30;
-  --c-track: 38 40 30;
-  --c-appText: 245 247 238;
-  --c-textMuted: 148 153 134;
+  /* mostly black; a little white (text, buttons) and a little lime (peach: active tab, chart line, profit pill) */
+  --c-cream: 28 28 28;
+  --c-peach: 212 240 70;
+  --c-peachLight: 40 40 40;
+  --c-peachDark: 255 255 255;
+  --c-peachMid: 228 228 228;
+  --c-peachSoft: 90 90 90;
+  --c-pageTop: 0 0 0;
+  --c-pageBottom: 0 0 0;
+  --c-surface: 18 18 18;
+  --c-warm: 32 32 32;
+  --c-track: 32 32 32;
+  --c-appText: 245 245 245;
+  --c-textMuted: 142 142 142;
   --c-shadow: 0 0 0;
   --c-navShadow: 0 0 0;
   /* chart series on the Overall page: bank, saving, stocks, RSU, unit trust */

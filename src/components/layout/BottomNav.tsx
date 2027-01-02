@@ -107,8 +107,8 @@ export function BottomNav() {
       </button>
     );
   };
-  // Finance tabs: the active one is a solid pill
-  const financeTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peachDark` : tab(false));
+  // Finance tabs: the active one is a solid lime pill
+  const financeTab = (active: boolean) => (active ? `${tab(false)} !text-pageBottom bg-peach` : tab(false));
 
   const dropdown = (options: typeof gymTabs, TabIcon: React.ElementType, tabLabel: UiKey, active: boolean, cls = tab, side = 'left-0') => (
     <div data-menu={tabLabel} className="relative h-full">

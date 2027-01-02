@@ -7,7 +7,7 @@ import { ArrowRight, ChevronDown, Landmark, Send } from 'lucide-react';
 import type { Bank } from '../../data/banks';
 
 // the one save button at the bottom of every form
-export const saveBtn = 'w-full h-12 rounded-full bg-peachDark text-pageBottom text-base font-extrabold flex items-center justify-center gap-2 active:scale-95 transition-transform';
+export const saveBtn = 'w-full h-10 rounded-full bg-peachLight text-app-text !shadow-none text-sm font-extrabold flex items-center justify-center gap-2 active:scale-95 transition-transform';
 
 // every small box of a form: its name inside, lit while it is used
 // card: a group of buttons, never lit. box: something typed or opened, lit while it is used
@@ -121,7 +121,7 @@ export function Chips<T extends string | number>({ title, options, value, onChan
       {!hideTitle && <span className={`${boxTitle} mb-1`}>{title}</span>}
       <div className={`grid ${cols} gap-1 rounded-3xl p-1 ${hideTitle ? 'border border-peachLight bg-surface' : '-mx-2 bg-cream'}`}>
         {options.map(([v, text]) => (
-          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-9 px-1 rounded-full text-sm font-extrabold active:scale-95 transition ${value === v ? 'bg-peachDark text-pageBottom' : 'text-textMuted'}`}>
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-7 px-1 rounded-full text-xs font-extrabold active:scale-95 transition ${value === v ? 'bg-peachLight text-app-text' : 'text-textMuted'}`}>
             {text}
           </button>
         ))}
@@ -148,7 +148,7 @@ export function Quick<T extends string | number>({ options, value, onPick }: { o
   return (
     <div className="flex gap-2">
       {options.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)} className={`min-h-8 flex-1 rounded-full border text-xs font-extrabold tabular-nums active:scale-95 transition ${value === v ? 'border-peachDark bg-peachDark text-pageBottom' : 'border-peachLight text-peachDark'}`}>
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)} className={`min-h-7 flex-1 rounded-full border text-xs font-extrabold tabular-nums active:scale-95 transition ${value === v ? 'border-peachLight bg-peachLight text-app-text' : 'border-peachLight text-textMuted'}`}>
           {text}
         </button>
       ))}

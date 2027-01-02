@@ -25,7 +25,7 @@ export function FullPageForm({ title, onClose, footer, children }: Props) {
       {/* body first: it scrolls under the header and the footer, which float above it */}
       <div onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)} className={`flex-1 overflow-y-auto px-4 pt-[4.25rem] ${footer ? 'pb-28' : 'pb-6'} space-y-4`}>{children}</div>
       {/* same look as a page title; the content scrolling under it is blurred evenly, up to the border */}
-      <div className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b px-4 pt-3 pb-2 transition-[border-color,box-shadow] duration-200 ${scrolled ? 'border-peach/40 shadow-[0_10px_30px_rgb(var(--c-shadow)/0.35)]' : 'border-transparent'}`}>
+      <div className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b px-4 pt-3 pb-2 transition-[border-color,box-shadow] duration-200 ${scrolled ? 'border-peach/40 [[data-theme=finance]_&]:border-peachDark/40 shadow-[0_10px_30px_rgb(var(--c-shadow)/0.35)]' : 'border-transparent'}`}>
         <div className="absolute inset-0 pointer-events-none backdrop-blur-[24px]" />
         <h1 className="relative text-2xl font-extrabold text-app-text">{title}</h1>
         <button onClick={onClose} className="relative p-1.5 text-textMuted">

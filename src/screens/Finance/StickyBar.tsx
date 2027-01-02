@@ -13,7 +13,7 @@ export function StickyBar({ className = '', children }: { className?: string; ch
   return (
     <>
       <div ref={mark} className="h-px -mb-px" />
-      <div className={`sticky top-0 z-10 -mx-4 border-b px-4 py-2 ${stuck ? 'border-peachLight bg-pageBottom/30 backdrop-blur-[120px]' : 'border-transparent'} ${className}`}>{children}</div>
+      <div className={`sticky top-0 z-10 -mx-4 border-b px-4 py-2 ${stuck ? 'border-peachDark/40 bg-pageBottom/30 backdrop-blur-[120px]' : 'border-transparent'} ${className}`}>{children}</div>
     </>
   );
 }

@@ -16,7 +16,7 @@ import { SellForm } from './StockScreen';
 import { BigInput, Chips, FormHero, DateField, FormError, saveBtn } from './formParts';
 import { heroCard } from './heroStyle';
 
-const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
+const primaryBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 // the only company that gives RSUs; priced in USD
 const COMPANY = { market: 'nyse', symbol: 'SE' } as const;
 const today = () => dateValue(new Date().toISOString());
@@ -108,7 +108,7 @@ function PoolCard({ market, symbol, available, locked }: { market: Market; symbo
       <div className="relative mx-auto mt-2 size-48">
         <svg viewBox="0 0 120 120" aria-hidden className="size-full -rotate-90">
           <circle cx="60" cy="60" r="52" fill="none" strokeWidth="7" className="stroke-textMuted/30" />
-          {available > 0 && <circle cx="60" cy="60" r="52" fill="none" strokeWidth="7" className="stroke-peachDark" strokeDasharray={`${(available / total) * RING} ${RING}`} />}
+          {available > 0 && <circle cx="60" cy="60" r="52" fill="none" strokeWidth="7" className="stroke-peach" strokeDasharray={`${(available / total) * RING} ${RING}`} />}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
           <span className="text-4xl font-extrabold text-app-text">{shareCount(total)}</span>

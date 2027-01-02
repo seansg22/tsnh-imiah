@@ -20,8 +20,8 @@ import { heroCard, heroPill } from './heroStyle';
 
 type Fund = ReturnType<typeof fundsOf>[number];
 
-const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
-const outlineBtn = 'w-full h-10 rounded-full border-2 border-peachDark text-peachDark text-xs font-extrabold active:scale-95 transition-transform disabled:opacity-40';
+const primaryBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
+const outlineBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-bold active:scale-95 transition-transform disabled:opacity-40';
 const today = () => dateValue(new Date().toISOString());
 const unitCount = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
 const money = (n: number, region: Region) => formatMoney(region === 'vn' ? Math.round(n) : n, region);
@@ -160,7 +160,7 @@ function WithdrawForm({ fund, onSave, onClose }: { fund: Fund; onSave: (e: Trust
 const Stat = ({ name, value, className = 'text-app-text' }: { name: string; value: string; className?: string }) => (
   <span className="block py-1.5">
     <span className="block text-xs text-textMuted">{name}</span>
-    <span className={`block text-sm font-extrabold tabular-nums ${className}`}>{value}</span>
+    <span className={`block text-sm font-semibold tabular-nums ${className}`}>{value}</span>
   </span>
 );
 
@@ -172,7 +172,7 @@ function FundCard({ fund, open, onToggle, onNav, onWithdraw }: { fund: Fund; ope
       {/* tap the card for its actions */}
       <button aria-expanded={open} onClick={onToggle} className="block w-full text-left">
       <span className="mb-1 flex items-start justify-between gap-2">
-        <span className="min-w-0 break-words text-sm font-extrabold text-app-text">{fund.symbol}</span>
+        <span className="min-w-0 max-w-[75%] break-words text-sm font-bold text-app-text">{fund.symbol}</span>
         <ChevronDown size={18} aria-hidden className={`shrink-0 text-textMuted transition-transform ${open ? 'rotate-180' : ''}`} />
       </span>
       <span className="grid grid-cols-2 gap-x-4">
@@ -248,7 +248,7 @@ export function TrustScreen() {
           {funds.length === 0 && <EmptyState Icon={ChartLine} title={t('trust.empty')} hint={t('trust.emptyHint')} />}
           {totals.map(({ region, value, cost }) => (
             <div key={region} className={heroCard}>
-              <p className="text-xs font-extrabold uppercase text-textMuted">{t('trust.total')}</p>
+              <p className="text-xs font-semibold uppercase text-textMuted">{t('trust.total')}</p>
               <p className="mt-1 text-4xl font-extrabold tabular-nums text-app-text">{money(value, region)}</p>
               {cost > 0 && (
                 <p className={heroPill(value < cost)}>
@@ -257,7 +257,7 @@ export function TrustScreen() {
               )}
             </div>
           ))}
-          {funds.length > 0 && <h2 className="mt-2 text-sm font-extrabold text-app-text">{t('trust.holding')}</h2>}
+          {funds.length > 0 && <h2 className="mt-2 text-sm font-bold text-app-text">{t('trust.holding')}</h2>}
           <SortableList
             className="flex flex-col gap-3"
             items={funds.map(f => ({ ...f, id: f.key }))}

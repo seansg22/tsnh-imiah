@@ -22,7 +22,7 @@ import { liveRates } from '../../lib/financeOverall';
 // hidden on purpose (see CLAUDE.md): the history is still built and saved, set true to show it again
 const SHOW_HISTORY: boolean = false;
 const bankOf = (id: string) => BANKS.find(b => b.id === id);
-const primaryBtn = 'w-full h-10 rounded-full bg-gradient-to-b from-peachMid to-peachDark text-pageBottom text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
+const primaryBtn = 'w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform';
 
 // a bank that is in both countries says which one it is
 const pickName = (b: Bank) => (BANKS.some(o => o.id !== b.id && o.name === b.name) ? `${b.name} ${b.region.toUpperCase()}` : b.name);
@@ -263,7 +263,7 @@ const line = (name: string, value: string, strong?: boolean) => (
 const AddButton = ({ text, onClick }: { text: string; onClick: () => void }) => {
   const { t } = useLang();
   return (
-    <button onClick={onClick} aria-label={text} className="h-6 px-2 shrink-0 rounded-full bg-peachDark text-pageBottom text-[11px] font-extrabold flex items-center gap-0.5 active:scale-95 transition-transform">
+    <button onClick={onClick} aria-label={text} className="h-6 px-2 shrink-0 rounded-full bg-peachLight text-app-text text-[11px] font-extrabold flex items-center gap-0.5 active:scale-95 transition-transform">
       <Plus size={12} strokeWidth={3} />
       {t('bank.addShort')}
     </button>
@@ -272,11 +272,11 @@ const AddButton = ({ text, onClick }: { text: string; onClick: () => void }) => 
 
 function MaturedButtons({ onTake, onReinvest }: { onTake: () => void; onReinvest: () => void }) {
   const { t } = useLang();
-  const cls = 'flex-1 h-7 rounded-full border border-peachDark text-[11px] font-extrabold active:scale-95 transition-transform';
+  const cls = 'flex-1 h-6 rounded-full text-[11px] font-extrabold active:scale-95 transition-transform';
   return (
     <div className="!mt-3 flex gap-2">
-      <button onClick={onTake} className={`${cls} bg-peachDark text-pageBottom`}>{t('bank.toBalance')}</button>
-      <button onClick={onReinvest} className={`${cls} text-peachDark`}>{t('bank.reinvest')}</button>
+      <button onClick={onTake} className={`${cls} bg-peachLight text-app-text`}>{t('bank.toBalance')}</button>
+      <button onClick={onReinvest} className={`${cls} bg-peachLight text-app-text`}>{t('bank.reinvest')}</button>
     </div>
   );
 }
@@ -336,7 +336,7 @@ function Savings({ detail, onEdit, savings, region, onAdd, onCloseEarly, onTake,
                 </div>
               )}
               {daysLeft > 0 ? (
-                <button onClick={() => onCloseEarly?.(s)} className="block ml-auto !mt-3 h-7 w-[calc(50%-0.25rem)] rounded-full border border-peachDark text-[11px] font-extrabold text-peachDark active:scale-95 transition-transform">
+                <button onClick={() => onCloseEarly?.(s)} className="block ml-auto !mt-3 h-6 w-[calc(50%-0.25rem)] rounded-full bg-peachLight text-[11px] font-extrabold text-app-text active:scale-95 transition-transform">
                   {t('bank.closeEarly')}
                 </button>
               ) : <MaturedButtons onTake={() => onTake?.(s)} onReinvest={() => onReinvest?.(s)} />}
@@ -428,7 +428,7 @@ function AccountActions({ onUpdate, onTransfer }: { onUpdate: () => void; onTran
         <RefreshCw size={16} strokeWidth={2.6} />
         {t('bank.update')}
       </button>
-      <button onClick={onTransfer} className="w-full h-10 rounded-full border-2 border-peachDark bg-surface text-peachDark text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+      <button onClick={onTransfer} className="w-full h-8 rounded-full bg-peachLight text-app-text text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
         <ArrowLeftRight size={16} strokeWidth={2.6} />
         {t('bank.transfer')}
       </button>
@@ -611,7 +611,7 @@ export function BankScreen() {
             onEditSaving={s => setForm({ type: 'move', id: opened.id, editId: s.id })}
             onCloseEarly={s => setForm({ type: 'close', id: opened.id, savingId: s.id })}
           />
-          <button onClick={() => setDeleteId(opened.id)} className="w-full h-10 rounded-full bg-red-500 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+          <button onClick={() => setDeleteId(opened.id)} className="w-full h-8 rounded-full bg-red-500 text-xs font-extrabold text-white flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
             <Trash2 size={16} strokeWidth={2.4} />
             {t('bank.delete')}
           </button>
